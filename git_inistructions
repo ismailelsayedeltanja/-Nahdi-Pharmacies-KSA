@@ -48,3 +48,7 @@ git push -u origin main
 2. `git add .`
 3. `git commit -m "وصف التعديل"`
 4. `git push`
+
+## رفع المشروع علي جيت هب 
+git remote add origin https://github.com/ismailelsayedeltanja/-Nahdi-Pharmacies-KSA.git
+git push -u origin HEAD
