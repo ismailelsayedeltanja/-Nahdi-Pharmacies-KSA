@@ -1,0 +1,50 @@
+### Create the virtual environment 
+python -m venv .nahdi
+
+### Activate virtual environment
+.\.nahdi\Scripts\Activate.ps1
+
+
+### تهيئة Git
+git init
+
+### install lip
+pip install -r requirements.txt
+
+
+### 2. تهيئة Git
+git init
+
+### Create new Branch 
+git checkout -b nahdi_phar
+
+### 4. تثبيت المكتبات وتوثيقها في `requirements.txt`
+pip freeze | Out-File -Encoding ascii requirements.txt
+
+
+### 5. تجهيز ملفات التوثيق للـ Production
+
+
+### 6. فحص الملفات وعمل أول Commit
+git status
+بعد التأكد، نفّذ:
+git add .
+git commit -m "Initial commit: setup project structure and environment"
+
+
+### 7. إنشاء المستودع (Repository) على GitHub والرفع
+git branch -M main
+git remote add origin https://github.com/..../REPO_NAME.git
+git push -u origin main
+
+
+
+*للتحقق:* اعمل Refresh لصفحة المستودع على GitHub؛ ستجد ملفات المشروع و `requirements.txt` مرفوعة بدون `.venv` أو `.env`.
+
+**بعد ذلك في التعديلات اليومية:**
+عند أي تعديل جديد على الكود أو تثبيت مكتبة جديدة، كرر فقط:
+
+1. تحديث `requirements.txt` (إذا ثبتّ مكتبة جديدة).
+2. `git add .`
+3. `git commit -m "وصف التعديل"`
+4. `git push`
