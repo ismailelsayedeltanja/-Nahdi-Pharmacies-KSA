@@ -51,4 +51,5 @@ git push -u origin main
 
 ## رفع المشروع علي جيت هب 
 git remote add origin https://github.com/ismailelsayedeltanja/-Nahdi-Pharmacies-KSA.git
-git push -u origin HEAD
+git push -u origin nahdi_phar
+
