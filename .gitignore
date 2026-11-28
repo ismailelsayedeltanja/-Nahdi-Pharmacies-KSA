@@ -44,7 +44,7 @@ git_inist.txt
 *.swp
 *.swo
 .DS_Store
-
+Makefile
 # Testing, Linting & Coverage
 .pytest_cache/
 .mypy_cache/
