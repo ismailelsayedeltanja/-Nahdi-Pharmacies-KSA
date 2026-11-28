@@ -1,0 +1,25 @@
+[project]
+name = "nahdi-rag-production"
+version = "1.0.0"
+description = "Production-grade Advanced RAG System for Nahdi Pharmacies (KSA) with FastAPI, Qdrant, Groq, PostgreSQL/Redis Tiered Memory, WhatsApp & Streamlit."
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]

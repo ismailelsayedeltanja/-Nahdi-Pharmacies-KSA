@@ -184,7 +184,10 @@ docker compose logs -f api
 * Detailed architecture, data flow, and failure modes: [`docs/SYSTEM_DESIGN.md`](https://www.google.com/search?q=docs/SYSTEM_DESIGN.md)
 
 ```
+<<<<<<< HEAD
+=======
 
 ---.
 
 ```
+>>>>>>> 281f59ce17d8f84fc67f8d55bd15164567704713
