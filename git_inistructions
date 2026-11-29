@@ -45,9 +45,9 @@ git push -u origin main
 عند أي تعديل جديد على الكود أو تثبيت مكتبة جديدة، كرر فقط:
 
 1. تحديث `requirements.txt` (إذا ثبتّ مكتبة جديدة).
-2. `git add .`
-3. `git commit -m "وصف التعديل"`
-4. `git push`
+2.  git add
+3.  git commit -m ""
+4.  git push
 
 ## اسحب الملفات الموجودة على GitHub وادمجها مع مشروعك
 git pull origin main --allow-unrelated-histories
