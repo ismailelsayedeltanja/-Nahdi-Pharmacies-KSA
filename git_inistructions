@@ -22,7 +22,8 @@ git checkout -b nahdi_phar
 pip freeze | Out-File -Encoding ascii requirements.txt
 
 
-### 5. تجهيز ملفات التوثيق للـ Production
+### لم تغير في ال  Ui رن دا وافتح ال Ui 
+docker compose up -d --build streamlit
 
 
 ### 6. فحص الملفات وعمل أول Commit
@@ -32,11 +33,11 @@ git add .
 git commit -m "Initial commit: setup project structure and environment"
 
 
+
 ### 7. إنشاء المستودع (Repository) على GitHub والرفع
 git branch -M main
 git remote add origin https://github.com/..../REPO_NAME.git
 git push -u origin main
-
 
 
 *للتحقق:* اعمل Refresh لصفحة المستودع على GitHub؛ ستجد ملفات المشروع و `requirements.txt` مرفوعة بدون `.venv` أو `.env`.
