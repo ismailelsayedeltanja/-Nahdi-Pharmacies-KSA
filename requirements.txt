@@ -7,13 +7,14 @@ python-multipart==0.0.20
 httpx==0.28.1
 tenacity==9.0.0
 
-# LLM & Advanced RAG
+# LLM, Vision & Advanced RAG
 groq==0.15.0
 qdrant-client==1.12.2
 fastembed==0.5.0
 rank-bm25==0.2.2
 pypdf==5.1.0
 python-docx==1.1.2
+Pillow==11.0.0
 
 # Database & Memory
 sqlalchemy[asyncio]==2.0.36
