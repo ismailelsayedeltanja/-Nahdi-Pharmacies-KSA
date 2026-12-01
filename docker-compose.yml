@@ -90,7 +90,7 @@ services:
     image: ngrok/ngrok:latest
     container_name: nahdi-ngrok
     restart: unless-stopped
-    command: ["http", "api:8000"]
+    command: ["http", "--url=yummy-perceive-choosy.ngrok-free.dev", "api:8000"]
     environment:
       NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
     ports:
