@@ -7,6 +7,10 @@ Design principles:
 - Full Production v2 wiring: /chat, /chat/vision (WebP + lazy loading), /ingest/file (multi-PDF),
   /ingest/text, /ingest/stats (Redis cached), /memory/{id}/messages (20/page pagination),
   and Skeleton Loading shimmer placeholders.
+
+UI palette (teal pharmacy console):
+  canvas #F3F6F5 | surface #FFFFFF | ink #10282C | primary teal #0B7A75 | deep teal #0C3B3F
+  user #3C5BA9 | vision #6A4FB3 | summary amber #C9822B | danger #B3261E
 """
 
 from __future__ import annotations
@@ -167,11 +171,26 @@ with st.sidebar:
 
 T = TEXT[st.session_state.lang]
 
-# --- High-Contrast Engineering CSS (Distinct Readable Text Color Inside Every Box) ---
+# --- Teal Engineering Theme (high contrast in every box) ---
 st.markdown(
     f"""
     <style>
     @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+
+    :root {{
+        --canvas: #F3F6F5;
+        --surface: #FFFFFF;
+        --ink: #10282C;
+        --muted: #4A6366;
+        --line: #D3DEDC;
+        --line-strong: #9DB3B0;
+        --teal: #0B7A75;
+        --teal-hover: #086661;
+        --teal-deep: #0C3B3F;
+        --teal-soft: #E3EFED;
+        --danger: #B3261E;
+        --danger-soft: #FCEDEC;
+    }}
 
     html, body, [class*="css"] {{
         font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
@@ -179,200 +198,205 @@ st.markdown(
         text-align: {T["align"]};
     }}
 
-    /* Crisp Light Engineering Canvas — Guaranteed Contrast */
-    .stApp {{
-        background-color: #F8FAFC !important;
-        color: #0F172A !important;
-    }}
+    .stApp {{ background-color: var(--canvas) !important; color: var(--ink) !important; }}
+    .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp label, .stApp p {{ color: var(--ink); }}
+    header[data-testid="stHeader"] {{ background: transparent !important; }}
+    .block-container {{ padding-top: 2rem !important; max-width: 1280px; }}
 
-    /* Clean High-Contrast Sidebar (Dark text on light slate — zero unreadable dropdowns) */
+    /* Sidebar */
     section[data-testid="stSidebar"] {{
-        background-color: #EEF2F7 !important;
-        border-inline-end: 1px solid #CBD5E1 !important;
+        background-color: var(--teal-soft) !important;
+        border-inline-end: 1px solid var(--line-strong) !important;
     }}
     section[data-testid="stSidebar"] label,
     section[data-testid="stSidebar"] p,
-    section[data-testid="stSidebar"] span,
     section[data-testid="stSidebar"] h1,
     section[data-testid="stSidebar"] h2,
+    section[data-testid="stSidebar"] h3 {{ color: var(--ink) !important; }}
     section[data-testid="stSidebar"] h3 {{
-        color: #0F172A !important;
+        font-size: 1rem; font-weight: 700;
+        padding-bottom: 6px; border-bottom: 2px solid var(--teal);
     }}
 
-    /* Inputs, Textareas, Selectboxes: Crisp White Surface + Dark Ink */
+    /* Inputs */
     input, textarea, div[data-baseweb="select"] > div {{
-        background-color: #FFFFFF !important;
-        color: #0F172A !important;
-        border: 1px solid #94A3B8 !important;
-        border-radius: 6px !important;
+        background-color: var(--surface) !important;
+        color: var(--ink) !important;
+        border: 1px solid var(--line-strong) !important;
+        border-radius: 8px !important;
     }}
+    input:focus, textarea:focus {{ border-color: var(--teal) !important; box-shadow: 0 0 0 2px rgba(11,122,117,.22) !important; }}
     div[data-baseweb="popover"] li, div[data-baseweb="menu"] * {{
-        color: #0F172A !important;
-        background-color: #FFFFFF !important;
+        color: var(--ink) !important;
+        background-color: var(--surface) !important;
+    }}
+    div[data-baseweb="popover"] li:hover {{ background-color: var(--teal-soft) !important; }}
+
+    /* File uploader */
+    div[data-testid="stFileUploaderDropzone"] {{
+        background: var(--surface) !important;
+        border: 1.5px dashed var(--teal) !important;
+        border-radius: 10px !important;
+        color: var(--ink) !important;
+    }}
+    div[data-testid="stFileUploaderDropzone"] * {{ color: var(--ink) !important; }}
+    div[data-testid="stFileUploaderDropzone"] button {{
+        background: var(--surface) !important;
+        border: 1px solid var(--teal) !important;
+        color: var(--teal) !important;
     }}
 
-    /* Functional Engineering Buttons */
+    /* Buttons: primary = filled teal, secondary = outlined, destructive = red outline */
     .stButton > button {{
-        background-color: #0F4C81 !important;
-        color: #FFFFFF !important;
-        border: 1px solid #0B3A63 !important;
-        border-radius: 6px !important;
+        border-radius: 8px !important;
         font-weight: 600 !important;
-        padding: 0.45rem 1rem !important;
+        padding: 0.5rem 1rem !important;
+        transition: background-color .15s ease, border-color .15s ease;
     }}
-    .stButton > button:hover {{
-        background-color: #1D4ED8 !important;
-        border-color: #1E40AF !important;
+    .stButton > button[kind="primary"],
+    .stButton > button[data-testid="stBaseButton-primary"] {{
+        background-color: var(--teal) !important;
+        border: 1px solid var(--teal) !important;
+        color: #FFFFFF !important;
+    }}
+    .stButton > button[kind="primary"]:hover,
+    .stButton > button[data-testid="stBaseButton-primary"]:hover {{
+        background-color: var(--teal-hover) !important;
+        border-color: var(--teal-hover) !important;
+    }}
+    .stButton > button[kind="secondary"],
+    .stButton > button[data-testid="stBaseButton-secondary"] {{
+        background-color: var(--surface) !important;
+        border: 1px solid var(--teal) !important;
+        color: var(--teal) !important;
+    }}
+    .stButton > button[kind="secondary"]:hover,
+    .stButton > button[data-testid="stBaseButton-secondary"]:hover {{
+        background-color: var(--teal-soft) !important;
+    }}
+    .stButton > button p {{ color: inherit !important; }}
+    .st-key-btn_clear_mem button, .st-key-btn_reset button {{
+        background-color: var(--surface) !important;
+        border: 1px solid var(--danger) !important;
+        color: var(--danger) !important;
+    }}
+    .st-key-btn_clear_mem button:hover, .st-key-btn_reset button:hover {{
+        background-color: var(--danger-soft) !important;
+    }}
+    .stButton > button:disabled {{
+        background-color: #E4EBEA !important;
+        border-color: var(--line) !important;
+        color: #7A9092 !important;
+        opacity: 1 !important;
     }}
 
-    /* Top Engineering Bar */
+    /* Tabs */
+    div[data-baseweb="tab-list"] {{ gap: 6px; border-bottom: 1px solid var(--line-strong); }}
+    button[data-baseweb="tab"] {{ color: var(--muted) !important; font-weight: 600; }}
+    button[data-baseweb="tab"][aria-selected="true"] {{ color: var(--teal) !important; }}
+    div[data-baseweb="tab-highlight"] {{ background-color: var(--teal) !important; height: 3px !important; }}
+
+    /* Expanders, metrics, alerts, progress */
+    div[data-testid="stExpander"] {{
+        background: var(--surface);
+        border: 1px solid var(--line) !important;
+        border-radius: 10px !important;
+    }}
+    div[data-testid="stExpander"] summary, div[data-testid="stExpander"] summary * {{ color: var(--ink) !important; font-weight: 600; }}
+    div[data-testid="stMetric"] {{
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 14px;
+    }}
+    div[data-testid="stMetric"] * {{ color: var(--ink) !important; }}
+    div[data-testid="stAlert"] {{
+        background: var(--surface) !important;
+        border: 1px solid var(--line-strong) !important;
+        border-inline-start: 4px solid var(--teal) !important;
+        border-radius: 8px !important;
+    }}
+    div[data-testid="stAlert"] * {{ color: var(--ink) !important; }}
+    .stProgress > div > div > div > div {{ background-color: var(--teal) !important; }}
+
+    /* Top bar (the one bold element) */
     .eng-topbar {{
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-        background: #FFFFFF;
-        border: 1px solid #CBD5E1;
-        border-inline-start: 4px solid #0F4C81;
-        border-radius: 6px;
-        padding: 12px 18px;
-        margin-bottom: 16px;
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+        background: var(--teal-deep);
+        border-radius: 10px;
+        padding: 16px 22px;
+        margin-bottom: 18px;
     }}
-    .eng-topbar h2 {{
-        margin: 0;
-        font-size: 1.15rem;
-        font-weight: 700;
-        color: #0F172A;
-    }}
+    .eng-topbar h2 {{ margin: 0; font-size: 1.2rem; font-weight: 700; color: #FFFFFF !important; }}
     .eng-meta-inline {{
         font-family: 'IBM Plex Mono', monospace;
-        font-size: 0.82rem;
-        color: #1E40AF;
-        direction: ltr;
+        font-size: 0.82rem; color: #A9E3DC; direction: ltr;
     }}
 
-    /* Distinct Color-Coded Readable Boxes */
+    /* Message and info boxes */
     .box-user {{
-        background: #EFF6FF;
-        border: 1px solid #BFDBFE;
-        border-inline-start: 4px solid #1D4ED8;
-        color: #1E3A8A;
-        padding: 12px 15px;
-        border-radius: 6px;
-        margin-bottom: 8px;
-        line-height: 1.65;
+        background: #E8EEF9; border: 1px solid #C3CFEA; border-inline-start: 4px solid #3C5BA9;
+        color: #1F2E57; padding: 12px 15px; border-radius: 8px; margin-bottom: 8px; line-height: 1.65;
     }}
     .box-assistant {{
-        background: #FFFFFF;
-        border: 1px solid #CBD5E1;
-        border-inline-start: 4px solid #0F766E;
-        color: #0F172A;
-        padding: 14px 16px;
-        border-radius: 6px;
-        margin-bottom: 6px;
-        line-height: 1.7;
+        background: var(--surface); border: 1px solid var(--line); border-inline-start: 4px solid var(--teal);
+        color: var(--ink); padding: 14px 16px; border-radius: 8px; margin-bottom: 6px; line-height: 1.7;
     }}
     .box-source {{
-        background: #F0FDFA;
-        border: 1px solid #99F6E4;
-        border-inline-start: 3px solid #0F766E;
-        color: #115E59;
-        padding: 10px 13px;
-        border-radius: 6px;
-        margin-bottom: 8px;
-        font-size: 0.88rem;
-        line-height: 1.6;
+        background: #EAF5F3; border: 1px solid #BFDDD9; border-inline-start: 3px solid var(--teal);
+        color: #124A47; padding: 10px 13px; border-radius: 8px; margin-bottom: 8px;
+        font-size: 0.88rem; line-height: 1.6;
     }}
     .box-summary {{
-        background: #FFFBEB;
-        border: 1px solid #FDE68A;
-        border-inline-start: 4px solid #B45309;
-        color: #78350F;
-        padding: 12px 15px;
-        border-radius: 6px;
-        margin: 10px 0;
-        line-height: 1.65;
+        background: #FFF6E5; border: 1px solid #F0D9A8; border-inline-start: 4px solid #C9822B;
+        color: #6B4311; padding: 12px 15px; border-radius: 8px; margin: 10px 0; line-height: 1.65;
     }}
     .box-vision {{
-        background: #EEF2FF;
-        border: 1px solid #C7D2FE;
-        border-inline-start: 4px solid #4338CA;
-        color: #312E81;
-        padding: 10px 14px;
-        border-radius: 6px;
-        margin-bottom: 8px;
-        font-size: 0.88rem;
+        background: #EFEAF8; border: 1px solid #D3C8EC; border-inline-start: 4px solid #6A4FB3;
+        color: #3A2A6B; padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; font-size: 0.88rem;
     }}
 
-    /* Telemetry Tag Strip */
-    .tag-row {{
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin: 4px 0 12px 0;
-    }}
+    /* Telemetry tags */
+    .tag-row {{ display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px 0; }}
     .eng-tag {{
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 0.76rem;
-        font-weight: 600;
-        background: #E2E8F0;
-        color: #0F172A;
-        padding: 2px 8px;
-        border-radius: 4px;
-        direction: ltr;
+        font-family: 'IBM Plex Mono', monospace; font-size: 0.76rem; font-weight: 600;
+        background: #DDE8E6; color: var(--ink); padding: 2px 8px; border-radius: 4px; direction: ltr;
     }}
 
-    /* Health Status Rows */
+    /* Health rows */
     .health-row {{
-        display: flex;
-        justify-content: space-between;
-        padding: 6px 10px;
-        margin-bottom: 6px;
-        border-radius: 5px;
-        background: #FFFFFF;
-        border: 1px solid #CBD5E1;
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 0.8rem;
+        display: flex; justify-content: space-between; padding: 7px 10px; margin-bottom: 6px;
+        border-radius: 8px; background: var(--surface); border: 1px solid var(--line);
+        font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; color: var(--ink);
     }}
-    .st-ok {{ color: #0F766E; font-weight: 700; }}
-    .st-err {{ color: #B91C1C; font-weight: 700; }}
+    .st-ok {{ color: var(--teal); font-weight: 700; }}
+    .st-err {{ color: var(--danger); font-weight: 700; }}
 
-    /* Skeleton Shimmer */
+    /* Skeleton shimmer */
     @keyframes skelMove {{
         0% {{ background-position: -350px 0; }}
         100% {{ background-position: 350px 0; }}
     }}
     .eng-skel {{
-        background: #FFFFFF;
-        border: 1px solid #CBD5E1;
-        border-radius: 6px;
-        padding: 14px;
-        margin: 8px 0;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+        padding: 14px; margin: 8px 0;
     }}
     .eng-skel-line {{
-        height: 12px;
-        border-radius: 4px;
-        margin-bottom: 9px;
-        background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+        height: 12px; border-radius: 4px; margin-bottom: 9px;
+        background: linear-gradient(90deg, #DDE8E6 25%, #F1F6F5 50%, #DDE8E6 75%);
         background-size: 700px 100%;
         animation: skelMove 1.3s infinite linear;
     }}
+    @media (prefers-reduced-motion: reduce) {{ .eng-skel-line {{ animation: none; }} }}
+
     .med-preview {{
-        max-width: 220px;
-        border: 1px solid #CBD5E1;
-        border-radius: 6px;
-        padding: 6px;
-        background: #FFFFFF;
-        margin-bottom: 8px;
+        max-width: 220px; border: 1px solid var(--line); border-radius: 8px; padding: 6px;
+        background: var(--surface); margin-bottom: 8px;
     }}
     .med-preview img {{ width: 100%; height: auto; border-radius: 4px; display: block; }}
     .med-cap {{
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 0.72rem;
-        color: #1E40AF;
-        margin-top: 4px;
-        direction: ltr;
+        font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: var(--teal);
+        margin-top: 4px; direction: ltr;
     }}
     </style>
     """,
@@ -389,7 +413,7 @@ with st.sidebar:
     dialect_option = st.selectbox(T["dialect"], ["auto", "saudi", "egyptian", "msa"])
     category_filter = st.selectbox(T["category"], ["all", *st.session_state.categories])
 
-    if st.button(T["clear_mem"], use_container_width=True):
+    if st.button(T["clear_mem"], use_container_width=True, key="btn_clear_mem"):
         try:
             requests.delete(f"{API_V1}/memory/{session_id}", timeout=10)
             st.session_state.chat_history = []
@@ -398,7 +422,6 @@ with st.sidebar:
         except Exception as exc:
             st.error(str(exc))
 
-    st.divider()
     st.markdown(f"### {T['sidebar_health']}")
     if st.button(T["refresh_sys"], use_container_width=True):
         st.session_state.health = get_health()
@@ -434,7 +457,7 @@ with tab_chat:
             med_photo = st.file_uploader(T["vision_file"], type=["jpg", "jpeg", "png", "webp"], key="med_img")
         with vc2:
             med_q = st.text_input(T["vision_q"], value=T["vision_default"], key="med_q")
-            if st.button(T["vision_send"], disabled=med_photo is None):
+            if st.button(T["vision_send"], disabled=med_photo is None, type="primary"):
                 st.session_state.chat_history.append({"role": "user", "content": f"[{med_photo.name}] {med_q}"})
                 slot = st.empty()
                 slot.markdown(SKELETON_HTML, unsafe_allow_html=True)
@@ -571,7 +594,7 @@ with tab_ingest:
         with fc2:
             up_lang = st.selectbox("Document Language", ["ar", "en", "bilingual"], key="ing_lang")
 
-        if st.button(T["btn_index_files"], disabled=not files):
+        if st.button(T["btn_index_files"], disabled=not files, type="primary"):
             bar = st.progress(0)
             total = 0
             for idx, f in enumerate(files, start=1):
@@ -594,7 +617,11 @@ with tab_ingest:
         st.divider()
         raw_t = st.text_input(T["raw_title"])
         raw_b = st.text_area(T["raw_body"], height=110)
-        if st.button(T["btn_index_text"], disabled=not (raw_t.strip() and len(raw_b.strip()) >= 10)):
+        if st.button(
+            T["btn_index_text"],
+            disabled=not (raw_t.strip() and len(raw_b.strip()) >= 10),
+            type="primary",
+        ):
             r = requests.post(
                 f"{API_V1}/ingest/text",
                 json={"title": raw_t.strip(), "content": raw_b.strip(), "category": up_cat, "language": up_lang},
@@ -607,14 +634,14 @@ with tab_ingest:
                 st.error(r.text)
 
     with c2:
+        # Stats refresh automatically after every indexing action and via the sidebar health check,
+        # so the duplicate "Refresh Stats" button was removed.
         st.subheader(T["stats_head"])
-        if st.button(T["btn_stats"], use_container_width=True):
-            st.session_state.stats = get_stats()
         st.json(st.session_state.stats)
 
         st.divider()
         confirm = st.checkbox(T["confirm_reset"])
-        if st.button(T["btn_reset"], disabled=not confirm, use_container_width=True):
+        if st.button(T["btn_reset"], disabled=not confirm, use_container_width=True, key="btn_reset"):
             r = requests.delete(f"{API_V1}/ingest/collection", timeout=30)
             if r.ok:
                 st.session_state.stats = get_stats()
@@ -628,7 +655,7 @@ with tab_memory:
     with n1:
         go_prev = st.button(T["mem_prev"], use_container_width=True)
     with n2:
-        go_load = st.button(T["mem_load"], use_container_width=True)
+        go_load = st.button(T["mem_load"], use_container_width=True, type="primary")
     with n3:
         go_next = st.button(T["mem_next"], use_container_width=True)
 
