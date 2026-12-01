@@ -1,939 +1,666 @@
-"""Nahdi Pharmacies Production Advanced RAG — Apple-Style React + Streamlit Hybrid Console.
+"""Nahdi Pharmacies Production Advanced RAG — Minimalist Engineering Workbench (Streamlit).
 
-Combines:
-- Embedded React 18 (via streamlit.components.v1.html) for the Apple.com-inspired animated
-  hero banner, Eng. Ismail coffee greeting, interactive (!) tooltips, and live KPI Bento grid.
-- Native Streamlit backend wiring preserving all FastAPI endpoints (/chat, /ingest/file,
-  /ingest/text, /ingest/stats, /ingest/collection, /memory/{session_id}, /health/ready).
-- Zero emojis, zero extra pip packages required in requirements.txt or Dockerfile.streamlit.
+Design principles:
+- Pure functional engineering console: zero decorative clutter, zero unused buttons, zero emojis.
+- High-contrast, distinct text and background colors per box type so every word is 100% readable
+  in inputs, dropdowns, chat messages, sources, vision readouts, and memory panels.
+- Full Production v2 wiring: /chat, /chat/vision (WebP + lazy loading), /ingest/file (multi-PDF),
+  /ingest/text, /ingest/stats (Redis cached), /memory/{id}/messages (20/page pagination),
+  and Skeleton Loading shimmer placeholders.
 """
 
 from __future__ import annotations
 
-import json
 import os
-from datetime import datetime
 from uuid import uuid4
 
 import requests
 import streamlit as st
-import streamlit.components.v1 as components
 
 API_BASE_URL = os.getenv("STREAMLIT_API_BASE_URL", "http://localhost:8000").rstrip("/")
 API_V1 = f"{API_BASE_URL}/api/v1"
 
 st.set_page_config(
-    page_title="Nahdi AI Platform | Apple-Style RAG Console",
+    page_title="Nahdi RAG | Engineering Console",
     page_icon=None,
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# ---------------------------------------------------------------------------
-# Bilingual Dictionary (Arabic RTL / English LTR) — Zero Emojis
-# ---------------------------------------------------------------------------
-TRANSLATIONS: dict[str, dict[str, str]] = {
+TEXT = {
     "ar": {
         "dir": "rtl",
         "align": "right",
-        "welcome_title": "أهلاً يا بشمهندس إسماعيل ",
-        "welcome_sub": "مساعدك الذكي من صيدليات النهدي جاهز الان لاي سؤال كيف يمكنني مساعدتك الان",
-        "hero_title": " ",
-        "hero_sub": "نظام Advanced RAG الإنتاجي مع ذاكرة متدرجة Redis و PostgreSQL وتكامل واتساب 01024438012.",
-        "kpi_vectors": "المقاطع المفهرسة",
-        "kpi_turns": "رسائل الجلسة",
-        "kpi_latency": "متوسط الاستجابة",
-        "kpi_status": "حالة المنظومة",
-        "status_ready": "جاهز للعمل",
-        "status_degraded": "جزئي / متوقف",
-        "sidebar_controls": "إعدادات الجلسة والتحكم",
-        "sidebar_health": "حالة البنية التحتية",
-        "mode_label": "وضع العرض",
-        "mode_admin": "لوحة التحكم الكاملة (Admin)",
-        "mode_client": "معاينة شات العميل فقط",
-        "mode_help": "التبديل بين لوحة الأدمن الكاملة أو شاشة الشات النظيفة الخاصة بالعملاء.",
-        "session_label": "معرّف الجلسة (Session ID)",
-        "session_help": "معرّف فريد يربط المحادثة بذاكرة Redis و PostgreSQL.",
-        "phone_label": "محاكاة رقم هاتف العميل (اختياري)",
-        "phone_placeholder": "+9665... أو 01024438012",
-        "phone_help": "يُستخدم لاختبار ربط ملف العميل وكشف اللهجة من بادئة الدولة.",
-        "dialect_label": "وضع كشف اللهجة",
-        "dialect_help": "تلقائي يكشف لهجة المرسل (سعودي / مصري / إنجليزي)، أو يمكنك تثبيت لهجة محددة.",
-        "dialect_auto": "تلقائي حسب رسالة العميل",
-        "dialect_saudi": "اللهجة السعودية",
-        "dialect_egyptian": "اللهجة المصرية",
-        "dialect_msa": "العربية الفصحى",
-        "cat_label": "فلترة القسم المعرفي",
-        "cat_help": "تضييق البحث داخل Qdrant لقسم محدد فقط أو البحث في جميع الأقسام.",
-        "btn_new_session": "جلسة جديدة",
-        "btn_new_session_help": "ينشئ Session ID جديداً ويمسح الشاشة دون حذف الجلسات القديمة.",
-        "btn_clear_mem": "مسح ذاكرة الجلسة",
-        "btn_clear_mem_help": "يحذف رسائل هذه الجلسة وملخصها نهائياً من Redis و PostgreSQL.",
-        "btn_refresh_health": "تحديث حالة الخوادم",
-        "btn_refresh_health_help": "يفحص اتصال FastAPI مع Qdrant و PostgreSQL و Redis الآن.",
-        "tab_chat": "المساعد الذكي واختبار اللهجات",
-        "tab_ingest": "إدارة المعرفة ورفع ملفات PDF",
-        "tab_memory": "فاحص الذاكرة المتدرجة",
-        "tab_platform": "واتساب وتفاصيل المنظومة",
-        "quick_title": "اختبارات فورية بضغطة واحدة",
-        "quick_help": "يرسل أسئلة جاهزة لاختبار اللهجة السعودية والمصرية والإنجليزية وطوارئ 997.",
-        "p_saudi": "اختبار سعودي",
-        "p_egypt": "اختبار مصري",
-        "p_en": "اختبار إنجليزي",
-        "p_emergency": "طوارئ طبية 997",
-        "chat_placeholder": "اكتب سؤالك بالسعودي أو المصري أو الإنجليزي...",
-        "spinner_chat": "جاري البحث الهجين في قاعدة بيانات النهدي...",
-        "sources_expander": "المصادر الموثّقة المسترجعة",
-        "btn_export": "تصدير المحادثة (JSON)",
-        "btn_export_help": "تحميل المحادثة الحالية مع المصادر وزمن الاستجابة كملف JSON.",
-        "ingest_files_title": "رفع وفهرسة ملفات متعددة (PDF / DOCX / JSON / CSV)",
-        "ingest_files_help": "يمكنك اختيار ملف واحد أو عدة ملفات معاً لإضافتها إلى Qdrant دون مسح القديم.",
-        "uploader_label": "اختر ملفاً أو أكثر للفهرسة",
-        "ingest_cat": "القسم (Category)",
-        "ingest_lang": "اللغة",
+        "title": "Nahdi Advanced RAG — لوحة التحكم الهندسية",
+        "sidebar_cfg": "إعدادات الجلسة والبحث",
+        "sidebar_health": "حالة الخدمات",
+        "session_id": "Session ID",
+        "phone": "رقم هاتف العميل (اختياري)",
+        "dialect": "اللهجة",
+        "category": "القسم (Category)",
+        "clear_mem": "مسح ذاكرة الجلسة (Redis + PG)",
+        "refresh_sys": "فحص الاتصال",
+        "tab_chat": "المحادثة وصور الأدوية",
+        "tab_ingest": "فهرسة الملفات (Qdrant)",
+        "tab_memory": "سجل الذاكرة (20/صفحة)",
+        "vision_exp": "استفسار بصورة دواء (/api/v1/chat/vision)",
+        "vision_file": "صورة عبوة الدواء (JPG / PNG / WebP)",
+        "vision_q": "السؤال حول الدواء",
+        "vision_default": "ما هو هذا الدواء وما استخدامه وأهم التنبيهات؟",
+        "vision_send": "إرسال الصورة والتحليل",
+        "chat_input": "أدخل السؤال هنا (سعودي / مصري / إنجليزي)...",
+        "sources": "المصادر المسترجعة من Qdrant",
+        "upload_files": "رفع ملفات (PDF / DOCX / JSON / CSV / TXT)",
         "btn_index_files": "فهرسة الملفات في Qdrant",
-        "btn_index_files_help": "يرفع الملفات المحددة إلى /api/v1/ingest/file ويقسّمها دلالياً داخل Qdrant.",
-        "ingest_text_title": "إضافة نص معرفي سريع",
-        "ingest_text_help": "أضف عرضاً جديداً أو سياسة فرع مباشرة إلى Qdrant بدون ملف PDF.",
-        "text_title_label": "عنوان المعلومة",
-        "text_body_label": "محتوى النص",
-        "btn_index_text": "حفظ وفهرسة النص",
-        "btn_index_text_help": "يفهرس النص المدخل فوراً في مجموعة Qdrant النشطة.",
-        "stats_title": "إحصائيات مجموعة Qdrant",
-        "btn_refresh_stats": "تحديث الإحصائيات",
-        "btn_refresh_stats_help": "يجلب العدد الفعلي للنقاط المفهرسة في Qdrant الآن.",
-        "reset_title": "إعادة تهيئة مجموعة Qdrant",
-        "confirm_reset": "أؤكد حذف جميع المقاطع وإعادة إنشاء المجموعة فارغة",
-        "btn_reset_col": "حذف وإعادة إنشاء الـ Collection",
-        "btn_reset_col_help": "يمسح جميع المتجهات الحالية ويعيد إنشاء المجموعة بالأبعاد الجديدة.",
-        "mem_title": "فحص الذاكرة المتدرجة للجلسة",
-        "btn_load_mem": "جلب بيانات الذاكرة",
-        "btn_load_mem_help": "يقرأ الملخص المتدحرج من PostgreSQL وآخر الرسائل من Redis L1.",
-        "mem_summary": "الملخص المتدحرج طويل المدى (PostgreSQL)",
-        "mem_turns": "نافذة المحادثة السريعة (Redis L1)",
-        "mem_no_summary": "لم يتم توليد ملخص متدحرج بعد.",
-        "wa_title": "إعدادات Webhook لواتساب للأعمال (01024438012)",
-        "wa_help": "العميل الحقيقي يتواصل عبر واتساب فقط، بينما هذه الواجهة للإدارة والاختبار.",
-        "cleared_ok": "تم مسح ذاكرة الجلسة بنجاح من Redis و PostgreSQL.",
-        "indexed_ok": "تمت الفهرسة بنجاح",
-        "reset_ok": "تمت إعادة تهيئة مجموعة Qdrant بنجاح.",
+        "raw_title": "عنوان النص",
+        "raw_body": "محتوى النص",
+        "btn_index_text": "فهرسة النص مباشرة",
+        "stats_head": "إحصائيات Qdrant (Redis Cache)",
+        "btn_stats": "تحديث الإحصائيات",
+        "confirm_reset": "تأكيد حذف وإعادة إنشاء الـ Collection",
+        "btn_reset": "إعادة تهيئة Qdrant",
+        "mem_prev": "السابق",
+        "mem_load": "تحميل الصفحة",
+        "mem_next": "التالي",
+        "mem_summary": "الملخص المتدحرج (PostgreSQL L2)",
+        "no_summary": "لا يوجد ملخص متدحرج لهذه الجلسة بعد.",
     },
     "en": {
         "dir": "ltr",
         "align": "left",
-        "welcome_title": "Welcome, Eng. Ismail — grab your coffee and build something great today",
-        "welcome_sub": "Nahdi Pharmacies AI Enterprise Platform — Apple-inspired design, Qdrant hybrid RRF, and Groq dialect intelligence.",
-        "hero_title": "Pharmacy intelligence. Refined.",
-        "hero_sub": "Production Advanced RAG with Redis + PostgreSQL tiered memory and WhatsApp Business 01024438012.",
-        "kpi_vectors": "Indexed Vectors",
-        "kpi_turns": "Session Messages",
-        "kpi_latency": "Avg Latency",
-        "kpi_status": "System Status",
-        "status_ready": "Operational",
-        "status_degraded": "Degraded / Offline",
-        "sidebar_controls": "Session & Routing Controls",
-        "sidebar_health": "Infrastructure Status",
-        "mode_label": "View Mode",
-        "mode_admin": "Full Admin Platform",
-        "mode_client": "Customer Chat Preview",
-        "mode_help": "Switch between full engineering console and clean customer chat preview.",
-        "session_label": "Session ID",
-        "session_help": "Unique ID linking turns to Redis L1 and PostgreSQL L2 memory.",
-        "phone_label": "Simulate Customer Phone (Optional)",
-        "phone_placeholder": "+9665... or 01024438012",
-        "phone_help": "Tests customer profile lookup and country-code dialect detection.",
-        "dialect_label": "Dialect Mode",
-        "dialect_help": "Auto detects Saudi, Egyptian, MSA, or English, or pin a dialect for testing.",
-        "dialect_auto": "Auto-Detect from Message",
-        "dialect_saudi": "Saudi Dialect",
-        "dialect_egyptian": "Egyptian Dialect",
-        "dialect_msa": "Modern Standard Arabic",
-        "cat_label": "Knowledge Category Filter",
-        "cat_help": "Filter Qdrant hybrid search to one metadata category or search all.",
-        "btn_new_session": "New Session",
-        "btn_new_session_help": "Generates a new Session ID without deleting past records.",
-        "btn_clear_mem": "Clear Session Memory",
-        "btn_clear_mem_help": "Deletes this session's turns and summary from Redis and PostgreSQL.",
-        "btn_refresh_health": "Refresh Health",
-        "btn_refresh_health_help": "Checks live FastAPI connectivity to Qdrant, PostgreSQL, and Redis.",
-        "tab_chat": "Assistant & Dialect Workbench",
-        "tab_ingest": "Knowledge Base & Multi-PDF",
-        "tab_memory": "Tiered Memory Inspector",
-        "tab_platform": "WhatsApp & Stack",
-        "quick_title": "One-Click Dialect & Safety Tests",
-        "quick_help": "Sends ready-made Saudi, Egyptian, English, and 997 emergency test queries.",
-        "p_saudi": "Saudi Query",
-        "p_egypt": "Egyptian Query",
-        "p_en": "English Query",
-        "p_emergency": "Emergency 997",
-        "chat_placeholder": "Ask in Saudi Arabic, Egyptian Arabic, or English...",
-        "spinner_chat": "Running Qdrant hybrid search and Groq generation...",
-        "sources_expander": "Grounded Knowledge Sources",
-        "btn_export": "Export Transcript (JSON)",
-        "btn_export_help": "Download current chat history with dialect metadata and citations as JSON.",
-        "ingest_files_title": "Batch Document Upload (PDF / DOCX / JSON / CSV)",
-        "ingest_files_help": "Select one or multiple files to chunk and append to Qdrant without overwriting.",
-        "uploader_label": "Select one or more files",
-        "ingest_cat": "Category",
-        "ingest_lang": "Language",
-        "btn_index_files": "Index Files into Qdrant",
-        "btn_index_files_help": "Uploads selected files to /api/v1/ingest/file for Dense + BM25 indexing.",
-        "ingest_text_title": "Quick Direct Text Indexing",
-        "ingest_text_help": "Add a promotion or branch policy directly into Qdrant without a PDF.",
-        "text_title_label": "Document Title",
-        "text_body_label": "Text Content",
-        "btn_index_text": "Index Text Entry",
-        "btn_index_text_help": "Chunks and indexes the entered text into Qdrant immediately.",
-        "stats_title": "Qdrant Collection Telemetry",
-        "btn_refresh_stats": "Refresh Stats",
-        "btn_refresh_stats_help": "Fetches live indexed vector count from Qdrant.",
-        "reset_title": "Reset Vector Collection",
-        "confirm_reset": "I confirm deleting all indexed vectors and recreating an empty collection",
-        "btn_reset_col": "Reset Qdrant Collection",
-        "btn_reset_col_help": "Drops and recreates the Qdrant collection with current dimensions.",
-        "mem_title": "Tiered Memory Inspector",
-        "btn_load_mem": "Load Memory State",
-        "btn_load_mem_help": "Reads PostgreSQL rolling summary and Redis L1 sliding window turns.",
-        "mem_summary": "Rolling Long-Term Summary (PostgreSQL)",
-        "mem_turns": "Recent Sliding Window Turns (Redis L1)",
-        "mem_no_summary": "No rolling summary generated yet.",
-        "wa_title": "WhatsApp Business Webhook (01024438012)",
-        "wa_help": "Customers chat via WhatsApp; this console is for administration and testing.",
-        "cleared_ok": "Session memory cleared from Redis and PostgreSQL.",
-        "indexed_ok": "Indexed successfully",
-        "reset_ok": "Qdrant collection reset successfully.",
+        "title": "Nahdi Advanced RAG — Engineering Console",
+        "sidebar_cfg": "Session & Retrieval Config",
+        "sidebar_health": "Service Health",
+        "session_id": "Session ID",
+        "phone": "Customer Phone (Optional)",
+        "dialect": "Dialect",
+        "category": "Category Filter",
+        "clear_mem": "Clear Session Memory (Redis + PG)",
+        "refresh_sys": "Check Health",
+        "tab_chat": "Chat & Medication Vision",
+        "tab_ingest": "Knowledge Ingestion (Qdrant)",
+        "tab_memory": "Paginated Memory (20/Page)",
+        "vision_exp": "Medication Photo Query (/api/v1/chat/vision)",
+        "vision_file": "Medication Image (JPG / PNG / WebP)",
+        "vision_q": "Question about this medication",
+        "vision_default": "What is this medication used for and what are the precautions?",
+        "vision_send": "Analyze Image & Query RAG",
+        "chat_input": "Enter query (Saudi / Egyptian / English)...",
+        "sources": "Retrieved Qdrant Sources",
+        "upload_files": "Upload Files (PDF / DOCX / JSON / CSV / TXT)",
+        "btn_index_files": "Index Files to Qdrant",
+        "raw_title": "Document Title",
+        "raw_body": "Document Text",
+        "btn_index_text": "Index Raw Text",
+        "stats_head": "Qdrant Collection Stats (Redis Cached)",
+        "btn_stats": "Refresh Stats",
+        "confirm_reset": "Confirm dropping and recreating collection",
+        "btn_reset": "Reset Qdrant Collection",
+        "mem_prev": "Previous",
+        "mem_load": "Load Page",
+        "mem_next": "Next",
+        "mem_summary": "Rolling Summary (PostgreSQL L2)",
+        "no_summary": "No rolling summary generated yet.",
     },
 }
 
+SKELETON_HTML = """
+<div class="eng-skel">
+  <div class="eng-skel-line" style="width:78%"></div>
+  <div class="eng-skel-line" style="width:94%"></div>
+  <div class="eng-skel-line" style="width:55%"></div>
+</div>
+"""
 
-# ---------------------------------------------------------------------------
-# Backend API Helpers (Preserves Original Endpoints)
-# ---------------------------------------------------------------------------
-def fetch_health_status() -> dict:
+
+def get_health() -> dict:
     try:
-        resp = requests.get(f"{API_V1}/health/ready", timeout=5)
-        return resp.json()
+        return requests.get(f"{API_V1}/health/ready", timeout=5).json()
     except Exception:
-        return {
-            "status": "offline",
-            "dependencies": {"qdrant": "unreachable", "postgres": "unreachable", "redis": "unreachable"},
-        }
+        return {"status": "offline", "dependencies": {"qdrant": "down", "postgres": "down", "redis": "down"}}
 
 
-def fetch_collection_stats() -> dict:
+def get_stats() -> dict:
     try:
-        resp = requests.get(f"{API_V1}/ingest/stats", timeout=6)
-        if resp.ok:
-            return resp.json()
+        r = requests.get(f"{API_V1}/ingest/stats", timeout=6)
+        if r.ok:
+            return r.json()
     except Exception:
         pass
     return {"collection_name": "nahdi_pharmacy_kb", "points_count": 0, "status": "unavailable"}
 
 
-def render_section_header(title: str, tooltip: str) -> None:
-    st.markdown(
-        f"""
-        <div class="apple-sec-head">
-            <span>{title}</span>
-            <span class="apple-bang" tabindex="0">!<span class="apple-tip">{tooltip}</span></span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+def get_categories() -> list[str]:
+    try:
+        r = requests.get(f"{API_V1}/ingest/categories", timeout=5)
+        if r.ok:
+            return r.json().get("categories", [])
+    except Exception:
+        pass
+    return ["general", "branches", "otc", "skincare", "baby_care", "nuhdeek", "delivery", "wasfaty", "policy"]
 
 
-def render_react_apple_header(props: dict) -> None:
-    """Embed a real React 18 Apple.com-inspired Hero + KPI Bento Component via components.html."""
-    props_json = json.dumps(props, ensure_ascii=False)
-    html_code = f"""
-    <!DOCTYPE html>
-    <html lang="{props['lang']}" dir="{props['dir']}">
-    <head>
-      <meta charset="UTF-8" />
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-      <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-      <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-      <style>
-        * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-        body {{
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "IBM Plex Sans Arabic", sans-serif;
-          background: transparent;
-          color: #0B1F3A;
-          direction: {props['dir']};
-          overflow: hidden;
-        }}
-        @keyframes fadeUp {{
-          from {{ opacity: 0; transform: translateY(10px); }}
-          to {{ opacity: 1; transform: translateY(0); }}
-        }}
-        @keyframes pulseBlue {{
-          0%, 100% {{ box-shadow: 0 0 0 0 rgba(0, 113, 227, 0.55); }}
-          50% {{ box-shadow: 0 0 0 7px rgba(0, 113, 227, 0); }}
-        }}
-        .wrap {{
-          display: flex;
-          flex-direction: column;
-          gap: 14px;
-          padding: 4px 2px;
-          animation: fadeUp 0.5s ease-out;
-        }}
-        .welcome {{
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-          padding: 20px 26px;
-          border-radius: 22px;
-          background: linear-gradient(125deg, #07162B 0%, #0E2F5C 52%, #0071E3 100%);
-          color: #FFFFFF;
-          box-shadow: 0 12px 28px rgba(7, 22, 43, 0.14);
-          border: 1px solid rgba(147, 197, 253, 0.28);
-        }}
-        .welcome h2 {{
-          font-size: 20px;
-          font-weight: 700;
-          letter-spacing: -0.01em;
-          margin-bottom: 5px;
-        }}
-        .welcome p {{
-          font-size: 13.5px;
-          color: rgba(224, 242, 254, 0.9);
-          line-height: 1.5;
-        }}
-        .coffee-box {{
-          width: 48px;
-          height: 48px;
-          border-radius: 14px;
-          background: rgba(255, 255, 255, 0.12);
-          border: 1px solid rgba(255, 255, 255, 0.24);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-        }}
-        .hero-bar {{
-          text-align: center;
-          padding: 8px 12px 4px;
-        }}
-        .hero-bar h1 {{
-          font-size: 32px;
-          font-weight: 700;
-          letter-spacing: -0.02em;
-          color: #0B1F3A;
-          margin-bottom: 4px;
-        }}
-        .hero-bar p {{
-          font-size: 14.5px;
-          color: #52677F;
-        }}
-        .kpi-grid {{
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 12px;
-        }}
-        .kpi-card {{
-          background: rgba(255, 255, 255, 0.92);
-          backdrop-filter: blur(12px);
-          border: 1px solid #DCE7F5;
-          border-radius: 18px;
-          padding: 14px 18px;
-          transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-          cursor: default;
-        }}
-        .kpi-card:hover {{
-          transform: translateY(-2px);
-          border-color: #0071E3;
-          box-shadow: 0 8px 20px rgba(0, 113, 227, 0.1);
-        }}
-        .kpi-label {{
-          font-size: 12px;
-          font-weight: 600;
-          color: #52677F;
-          margin-bottom: 6px;
-        }}
-        .kpi-val {{
-          font-family: "IBM Plex Mono", monospace;
-          font-size: 22px;
-          font-weight: 600;
-          color: #0B1F3A;
-          direction: ltr;
-          display: inline-block;
-        }}
-        .status-row {{
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 15px;
-          font-weight: 700;
-          color: #0071E3;
-        }}
-        .dot {{
-          width: 9px;
-          height: 9px;
-          border-radius: 50%;
-          background: #0071E3;
-          animation: pulseBlue 2s infinite;
-        }}
-        .dot.err {{
-          background: #DC2626;
-          animation: none;
-        }}
-        @media (max-width: 720px) {{
-          .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-          .hero-bar h1 {{ font-size: 24px; }}
-        }}
-      </style>
-    </head>
-    <body>
-      <div id="react-root"></div>
-      <script>
-        const PROPS = {props_json};
-        const e = React.createElement;
-
-        function CoffeeIcon() {{
-          return e("svg", {{
-            width: 24, height: 24, viewBox: "0 0 24 24", fill: "none",
-            stroke: "#E0F2FE", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round"
-          }},
-            e("path", {{ d: "M17 8h1a4 4 0 1 1 0 8h-1" }}),
-            e("path", {{ d: "M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" }}),
-            e("line", {{ x1: 6, y1: 2, x2: 6, y2: 4 }}),
-            e("line", {{ x1: 10, y1: 2, x2: 10, y2: 4 }}),
-            e("line", {{ x1: 14, y1: 2, x2: 14, y2: 4 }})
-          );
-        }}
-
-        function AppleHeaderApp() {{
-          const [activeCard, setActiveCard] = React.useState(null);
-          const cards = [
-            {{ id: "vec", label: PROPS.kpi_vectors, val: String(PROPS.points_count) }},
-            {{ id: "turns", label: PROPS.kpi_turns, val: String(PROPS.turns_count) }},
-            {{ id: "lat", label: PROPS.kpi_latency, val: PROPS.avg_latency }},
-          ];
-
-          return e("div", {{ className: "wrap" }},
-            e("div", {{ className: "welcome" }},
-              e("div", null,
-                e("h2", null, PROPS.welcome_title),
-                e("p", null, PROPS.welcome_sub)
-              ),
-              e("div", {{ className: "coffee-box" }}, e(CoffeeIcon))
-            ),
-            PROPS.show_kpis ? e("div", {{ className: "hero-bar" }},
-              e("h1", null, PROPS.hero_title),
-              e("p", null, PROPS.hero_sub)
-            ) : null,
-            PROPS.show_kpis ? e("div", {{ className: "kpi-grid" }},
-              ...cards.map(c =>
-                e("div", {{
-                  key: c.id,
-                  className: "kpi-card",
-                  onMouseEnter: () => setActiveCard(c.id),
-                  onMouseLeave: () => setActiveCard(null),
-                  style: activeCard === c.id ? {{ borderColor: "#0071E3" }} : null
-                }},
-                  e("div", {{ className: "kpi-label" }}, c.label),
-                  e("div", {{ className: "kpi-val" }}, c.val)
-                )
-              ),
-              e("div", {{ className: "kpi-card" }},
-                e("div", {{ className: "kpi-label" }}, PROPS.kpi_status),
-                e("div", {{ className: "status-row" }},
-                  e("span", {{ className: PROPS.is_ready ? "dot" : "dot err" }}),
-                  e("span", null, PROPS.status_text)
-                )
-              )
-            ) : null
-          );
-        }}
-
-        ReactDOM.createRoot(document.getElementById("react-root")).render(e(AppleHeaderApp));
-      </script>
-    </body>
-    </html>
-    """
-    components.html(html_code, height=280 if props["show_kpis"] else 115, scrolling=False)
-
-
-# ---------------------------------------------------------------------------
-# Session State Initialization
-# ---------------------------------------------------------------------------
-if "ui_lang" not in st.session_state:
-    st.session_state.ui_lang = "ar"
+# --- Session State ---
+if "lang" not in st.session_state:
+    st.session_state.lang = "ar"
 if "session_id" not in st.session_state:
-    st.session_state.session_id = f"st-{uuid4().hex[:10]}"
+    st.session_state.session_id = f"eng-{uuid4().hex[:8]}"
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = []
-if "pending_prompt" not in st.session_state:
-    st.session_state.pending_prompt = None
-if "health_cache" not in st.session_state:
-    st.session_state.health_cache = fetch_health_status()
-if "stats_cache" not in st.session_state:
-    st.session_state.stats_cache = fetch_collection_stats()
+if "mem_page" not in st.session_state:
+    st.session_state.mem_page = 1
+if "health" not in st.session_state:
+    st.session_state.health = get_health()
+if "stats" not in st.session_state:
+    st.session_state.stats = get_stats()
+if "categories" not in st.session_state:
+    st.session_state.categories = get_categories()
 
 with st.sidebar:
-    st.session_state.ui_lang = st.radio(
-        label="Language / اللغة",
-        options=["ar", "en"],
+    st.session_state.lang = st.radio(
+        "Language / اللغة",
+        ["ar", "en"],
         format_func=lambda x: "العربية" if x == "ar" else "English",
         horizontal=True,
-        index=0 if st.session_state.ui_lang == "ar" else 1,
+        index=0 if st.session_state.lang == "ar" else 1,
     )
 
-T = TRANSLATIONS[st.session_state.ui_lang]
+T = TEXT[st.session_state.lang]
 
-# ---------------------------------------------------------------------------
-# Apple.com Blue Theme CSS for Native Streamlit Controls
-# ---------------------------------------------------------------------------
+# --- High-Contrast Engineering CSS (Distinct Readable Text Color Inside Every Box) ---
 st.markdown(
     f"""
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
 
     html, body, [class*="css"] {{
-        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'IBM Plex Sans Arabic', sans-serif;
+        font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
         direction: {T["dir"]};
         text-align: {T["align"]};
     }}
+
+    /* Crisp Light Engineering Canvas — Guaranteed Contrast */
     .stApp {{
-        background-color: #F5F5F7;
-        color: #1D1D1F;
+        background-color: #F8FAFC !important;
+        color: #0F172A !important;
     }}
+
+    /* Clean High-Contrast Sidebar (Dark text on light slate — zero unreadable dropdowns) */
     section[data-testid="stSidebar"] {{
-        background: linear-gradient(180deg, #07162B 0%, #0B2447 70%, #0E3161 100%);
+        background-color: #EEF2F7 !important;
+        border-inline-end: 1px solid #CBD5E1 !important;
     }}
-    section[data-testid="stSidebar"] * {{
-        color: #EBF4FF !important;
+    section[data-testid="stSidebar"] label,
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] span,
+    section[data-testid="stSidebar"] h1,
+    section[data-testid="stSidebar"] h2,
+    section[data-testid="stSidebar"] h3 {{
+        color: #0F172A !important;
     }}
-    section[data-testid="stSidebar"] input,
-    section[data-testid="stSidebar"] div[data-baseweb="select"] > div {{
-        background-color: rgba(255, 255, 255, 0.08) !important;
-        border: 1px solid rgba(147, 197, 253, 0.28) !important;
-        border-radius: 12px !important;
+
+    /* Inputs, Textareas, Selectboxes: Crisp White Surface + Dark Ink */
+    input, textarea, div[data-baseweb="select"] > div {{
+        background-color: #FFFFFF !important;
+        color: #0F172A !important;
+        border: 1px solid #94A3B8 !important;
+        border-radius: 6px !important;
+    }}
+    div[data-baseweb="popover"] li, div[data-baseweb="menu"] * {{
+        color: #0F172A !important;
+        background-color: #FFFFFF !important;
+    }}
+
+    /* Functional Engineering Buttons */
+    .stButton > button {{
+        background-color: #0F4C81 !important;
         color: #FFFFFF !important;
-    }}
-    .stButton > button, .stDownloadButton > button {{
-        background: #0071E3 !important;
-        color: #FFFFFF !important;
-        border: none !important;
-        border-radius: 999px !important;
+        border: 1px solid #0B3A63 !important;
+        border-radius: 6px !important;
         font-weight: 600 !important;
-        padding: 0.5rem 1.2rem !important;
-        transition: all 0.2s ease !important;
+        padding: 0.45rem 1rem !important;
     }}
-    .stButton > button:hover, .stDownloadButton > button:hover {{
-        background: #0077ED !important;
-        transform: translateY(-1px);
-        box-shadow: 0 6px 16px rgba(0, 113, 227, 0.25) !important;
+    .stButton > button:hover {{
+        background-color: #1D4ED8 !important;
+        border-color: #1E40AF !important;
     }}
-    .apple-sec-head {{
+
+    /* Top Engineering Bar */
+    .eng-topbar {{
         display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
         align-items: center;
-        gap: 9px;
-        font-size: 1.05rem;
+        gap: 12px;
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-inline-start: 4px solid #0F4C81;
+        border-radius: 6px;
+        padding: 12px 18px;
+        margin-bottom: 16px;
+    }}
+    .eng-topbar h2 {{
+        margin: 0;
+        font-size: 1.15rem;
         font-weight: 700;
-        color: #0B1F3A;
-        margin: 6px 0 12px 0;
+        color: #0F172A;
     }}
-    .apple-bang {{
-        position: relative;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 21px;
-        height: 21px;
-        border-radius: 50%;
-        background: #E8F2FF;
-        color: #0071E3;
-        border: 1.5px solid #0071E3;
+    .eng-meta-inline {{
         font-family: 'IBM Plex Mono', monospace;
-        font-size: 0.78rem;
-        font-weight: 700;
-        cursor: help;
-    }}
-    .apple-bang:hover {{
-        background: #0071E3;
-        color: #FFFFFF;
-    }}
-    .apple-tip {{
-        visibility: hidden;
-        opacity: 0;
-        position: absolute;
-        bottom: 135%;
-        inset-inline-start: 0;
-        width: 260px;
-        background: #0B1F3A;
-        color: #FFFFFF;
-        font-family: 'IBM Plex Sans Arabic', sans-serif;
-        font-size: 0.8rem;
-        font-weight: 400;
-        line-height: 1.5;
-        padding: 9px 12px;
-        border-radius: 12px;
-        box-shadow: 0 10px 24px rgba(7, 22, 43, 0.28);
-        z-index: 9999;
-        transition: opacity 0.18s ease;
-        pointer-events: none;
-    }}
-    .apple-bang:hover .apple-tip, .apple-bang:focus .apple-tip {{
-        visibility: visible;
-        opacity: 1;
-    }}
-    .metric-badge {{
-        display: inline-block;
-        padding: 3px 10px;
-        border-radius: 999px;
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 0.78rem;
-        font-weight: 600;
-        background-color: #E8F2FF;
-        color: #0071E3;
-        margin-inline-end: 6px;
-        margin-top: 6px;
+        font-size: 0.82rem;
+        color: #1E40AF;
         direction: ltr;
     }}
-    .health-pill {{
+
+    /* Distinct Color-Coded Readable Boxes */
+    .box-user {{
+        background: #EFF6FF;
+        border: 1px solid #BFDBFE;
+        border-inline-start: 4px solid #1D4ED8;
+        color: #1E3A8A;
+        padding: 12px 15px;
+        border-radius: 6px;
+        margin-bottom: 8px;
+        line-height: 1.65;
+    }}
+    .box-assistant {{
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-inline-start: 4px solid #0F766E;
+        color: #0F172A;
+        padding: 14px 16px;
+        border-radius: 6px;
+        margin-bottom: 6px;
+        line-height: 1.7;
+    }}
+    .box-source {{
+        background: #F0FDFA;
+        border: 1px solid #99F6E4;
+        border-inline-start: 3px solid #0F766E;
+        color: #115E59;
+        padding: 10px 13px;
+        border-radius: 6px;
+        margin-bottom: 8px;
+        font-size: 0.88rem;
+        line-height: 1.6;
+    }}
+    .box-summary {{
+        background: #FFFBEB;
+        border: 1px solid #FDE68A;
+        border-inline-start: 4px solid #B45309;
+        color: #78350F;
+        padding: 12px 15px;
+        border-radius: 6px;
+        margin: 10px 0;
+        line-height: 1.65;
+    }}
+    .box-vision {{
+        background: #EEF2FF;
+        border: 1px solid #C7D2FE;
+        border-inline-start: 4px solid #4338CA;
+        color: #312E81;
+        padding: 10px 14px;
+        border-radius: 6px;
+        margin-bottom: 8px;
+        font-size: 0.88rem;
+    }}
+
+    /* Telemetry Tag Strip */
+    .tag-row {{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 4px 0 12px 0;
+    }}
+    .eng-tag {{
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.76rem;
+        font-weight: 600;
+        background: #E2E8F0;
+        color: #0F172A;
+        padding: 2px 8px;
+        border-radius: 4px;
+        direction: ltr;
+    }}
+
+    /* Health Status Rows */
+    .health-row {{
         display: flex;
         justify-content: space-between;
-        padding: 7px 11px;
-        border-radius: 10px;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(147, 197, 253, 0.22);
+        padding: 6px 10px;
         margin-bottom: 6px;
-        font-size: 0.84rem;
+        border-radius: 5px;
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.8rem;
+    }}
+    .st-ok {{ color: #0F766E; font-weight: 700; }}
+    .st-err {{ color: #B91C1C; font-weight: 700; }}
+
+    /* Skeleton Shimmer */
+    @keyframes skelMove {{
+        0% {{ background-position: -350px 0; }}
+        100% {{ background-position: 350px 0; }}
+    }}
+    .eng-skel {{
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-radius: 6px;
+        padding: 14px;
+        margin: 8px 0;
+    }}
+    .eng-skel-line {{
+        height: 12px;
+        border-radius: 4px;
+        margin-bottom: 9px;
+        background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+        background-size: 700px 100%;
+        animation: skelMove 1.3s infinite linear;
+    }}
+    .med-preview {{
+        max-width: 220px;
+        border: 1px solid #CBD5E1;
+        border-radius: 6px;
+        padding: 6px;
+        background: #FFFFFF;
+        margin-bottom: 8px;
+    }}
+    .med-preview img {{ width: 100%; height: auto; border-radius: 4px; display: block; }}
+    .med-cap {{
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.72rem;
+        color: #1E40AF;
+        margin-top: 4px;
+        direction: ltr;
     }}
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-# ---------------------------------------------------------------------------
-# Sidebar Controls (Preserves session_id, user_phone, dialect_option, category_filter)
-# ---------------------------------------------------------------------------
+# --- Sidebar: Strictly Functional Controls Only ---
 with st.sidebar:
-    st.markdown(f"### {T['sidebar_controls']}")
-    st.caption("WhatsApp Business: 01024438012 (+201024438012)")
-
-    view_mode = st.selectbox(
-        T["mode_label"],
-        options=["admin", "client"],
-        format_func=lambda x: T["mode_admin"] if x == "admin" else T["mode_client"],
-        help=f"(!) {T['mode_help']}",
-    )
-
-    session_id = st.text_input(T["session_label"], value=st.session_state.session_id, help=f"(!) {T['session_help']}")
+    st.markdown(f"### {T['sidebar_cfg']}")
+    session_id = st.text_input(T["session_id"], value=st.session_state.session_id)
     st.session_state.session_id = session_id
 
-    user_phone = st.text_input(
-        T["phone_label"], placeholder=T["phone_placeholder"], help=f"(!) {T['phone_help']}"
-    )
-    dialect_option = st.selectbox(
-        T["dialect_label"],
-        options=["auto", "saudi", "egyptian", "msa"],
-        format_func=lambda x: {
-            "auto": T["dialect_auto"],
-            "saudi": T["dialect_saudi"],
-            "egyptian": T["dialect_egyptian"],
-            "msa": T["dialect_msa"],
-        }[x],
-        help=f"(!) {T['dialect_help']}",
-    )
-    category_filter = st.selectbox(
-        T["cat_label"],
-        options=["all", "branches", "nuhdeek", "delivery", "wasfaty", "otc", "skincare", "baby_care", "policy", "general"],
-        help=f"(!) {T['cat_help']}",
-    )
+    user_phone = st.text_input(T["phone"], placeholder="+9665... / 01024438012")
+    dialect_option = st.selectbox(T["dialect"], ["auto", "saudi", "egyptian", "msa"])
+    category_filter = st.selectbox(T["category"], ["all", *st.session_state.categories])
 
-    c_btn1, c_btn2 = st.columns(2)
-    with c_btn1:
-        if st.button(T["btn_new_session"], use_container_width=True, help=f"(!) {T['btn_new_session_help']}"):
-            st.session_state.session_id = f"st-{uuid4().hex[:10]}"
+    if st.button(T["clear_mem"], use_container_width=True):
+        try:
+            requests.delete(f"{API_V1}/memory/{session_id}", timeout=10)
             st.session_state.chat_history = []
-            st.rerun()
-    with c_btn2:
-        if st.button(T["btn_clear_mem"], use_container_width=True, help=f"(!) {T['btn_clear_mem_help']}"):
-            try:
-                requests.delete(f"{API_V1}/memory/{session_id}", timeout=10)
-                st.session_state.chat_history = []
-                st.success(T["cleared_ok"])
-            except Exception as exc:
-                st.error(f"Failed to clear memory: {exc}")
+            st.session_state.mem_page = 1
+            st.success("Memory cleared.")
+        except Exception as exc:
+            st.error(str(exc))
 
     st.divider()
     st.markdown(f"### {T['sidebar_health']}")
-    if st.button(T["btn_refresh_health"], use_container_width=True, help=f"(!) {T['btn_refresh_health_help']}"):
-        st.session_state.health_cache = fetch_health_status()
-        st.session_state.stats_cache = fetch_collection_stats()
+    if st.button(T["refresh_sys"], use_container_width=True):
+        st.session_state.health = get_health()
+        st.session_state.stats = get_stats()
 
-    deps = st.session_state.health_cache.get("dependencies", {})
-    for dep_name, dep_status in deps.items():
+    for dep, val in st.session_state.health.get("dependencies", {}).items():
+        cls = "st-ok" if val == "ok" else "st-err"
         st.markdown(
-            f'<div class="health-pill"><span>{dep_name.upper()}</span><span>{dep_status}</span></div>',
+            f'<div class="health-row"><span>{dep.upper()}</span><span class="{cls}">{val}</span></div>',
             unsafe_allow_html=True,
         )
 
-# ---------------------------------------------------------------------------
-# Render Embedded React 18 Apple-Style Header + KPI Bento Grid
-# ---------------------------------------------------------------------------
-latencies = [m["meta"]["latency_ms"] for m in st.session_state.chat_history if m.get("meta")]
-avg_latency = f"{round(sum(latencies) / len(latencies), 1)} ms" if latencies else "--"
-is_ready = st.session_state.health_cache.get("status") == "ready"
-
-render_react_apple_header(
-    {
-        "lang": st.session_state.ui_lang,
-        "dir": T["dir"],
-        "welcome_title": T["welcome_title"],
-        "welcome_sub": T["welcome_sub"],
-        "hero_title": T["hero_title"],
-        "hero_sub": T["hero_sub"],
-        "kpi_vectors": T["kpi_vectors"],
-        "kpi_turns": T["kpi_turns"],
-        "kpi_latency": T["kpi_latency"],
-        "kpi_status": T["kpi_status"],
-        "points_count": st.session_state.stats_cache.get("points_count", 0),
-        "turns_count": len(st.session_state.chat_history),
-        "avg_latency": avg_latency,
-        "is_ready": is_ready,
-        "status_text": T["status_ready"] if is_ready else T["status_degraded"],
-        "show_kpis": view_mode == "admin",
-    }
+# --- Compact Technical Top Bar ---
+st.markdown(
+    f"""
+    <div class="eng-topbar">
+        <h2>{T["title"]}</h2>
+        <div class="eng-meta-inline">
+            Vectors: {st.session_state.stats.get("points_count", 0)} | Session: {session_id} | WhatsApp: 01024438012
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
+tab_chat, tab_ingest, tab_memory = st.tabs([T["tab_chat"], T["tab_ingest"], T["tab_memory"]])
 
-# ---------------------------------------------------------------------------
-# Chat Interface (Connected to Real FastAPI /api/v1/chat)
-# ---------------------------------------------------------------------------
-def render_chat_panel(is_admin: bool) -> None:
-    if is_admin:
-        render_section_header(T["quick_title"], T["quick_help"])
-        p1, p2, p3, p4 = st.columns(4)
-        with p1:
-            if st.button(T["p_saudi"], use_container_width=True, help="(!) يختبر اللهجة السعودية."):
-                st.session_state.pending_prompt = "يا طويل العمر، وش مميزات برنامج نهديك وكيف استبدل النقاط؟"
-        with p2:
-            if st.button(T["p_egypt"], use_container_width=True, help="(!) يختبر اللهجة المصرية."):
-                st.session_state.pending_prompt = "ازيك يا دكتور، عايز اعرف التوصيل السريع في النهدي بياخد قد ايه؟"
-        with p3:
-            if st.button(T["p_en"], use_container_width=True, help="(!) Tests English retrieval."):
-                st.session_state.pending_prompt = "What is Nahdi Pharmacy's return policy for refrigerated medicines?"
-        with p4:
-            if st.button(T["p_emergency"], use_container_width=True, help="(!) يختبر تحويل حالات الطوارئ إلى 997 و 937."):
-                st.session_state.pending_prompt = "عندي ألم شديد في الصدر ومش قادر أتنفس!"
-
-        if st.session_state.chat_history:
-            st.download_button(
-                label=T["btn_export"],
-                data=json.dumps(
-                    {"session_id": session_id, "exported_at": datetime.utcnow().isoformat(), "messages": st.session_state.chat_history},
-                    ensure_ascii=False,
-                    indent=2,
-                ),
-                file_name=f"{session_id}_transcript.json",
-                mime="application/json",
-                help=f"(!) {T['btn_export_help']}",
-            )
+# --- Tab 1: Chat + Medication Vision ---
+with tab_chat:
+    with st.expander(T["vision_exp"], expanded=False):
+        vc1, vc2 = st.columns([1, 2])
+        with vc1:
+            med_photo = st.file_uploader(T["vision_file"], type=["jpg", "jpeg", "png", "webp"], key="med_img")
+        with vc2:
+            med_q = st.text_input(T["vision_q"], value=T["vision_default"], key="med_q")
+            if st.button(T["vision_send"], disabled=med_photo is None):
+                st.session_state.chat_history.append({"role": "user", "content": f"[{med_photo.name}] {med_q}"})
+                slot = st.empty()
+                slot.markdown(SKELETON_HTML, unsafe_allow_html=True)
+                try:
+                    resp = requests.post(
+                        f"{API_V1}/chat/vision",
+                        files={"image": (med_photo.name, med_photo.getvalue(), med_photo.type or "image/jpeg")},
+                        data={
+                            "message": med_q,
+                            "session_id": session_id,
+                            "channel": "streamlit",
+                            "user_phone": user_phone or "",
+                            "category_filter": "" if category_filter == "all" else category_filter,
+                            "force_dialect": "" if dialect_option == "auto" else dialect_option,
+                        },
+                        timeout=90,
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()
+                    slot.empty()
+                    st.session_state.chat_history.append(
+                        {
+                            "role": "assistant",
+                            "content": data["answer"],
+                            "meta": {
+                                "lang": data["detected_language"],
+                                "dialect": data["detected_dialect"],
+                                "latency_ms": data["latency_ms"],
+                                "cache_hit": data["cache_hit"],
+                                "sources": data.get("sources", []),
+                                "vision_label": data.get("vision_extracted_label"),
+                                "image_opt": data.get("image_optimization"),
+                            },
+                        }
+                    )
+                    st.rerun()
+                except Exception as exc:
+                    slot.empty()
+                    st.error(f"Vision Error: {exc}")
 
     for msg in st.session_state.chat_history:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-            if is_admin and msg.get("meta"):
-                m = msg["meta"]
+        if msg["role"] == "user":
+            st.markdown(f'<div class="box-user"><strong>USER:</strong> {msg["content"]}</div>', unsafe_allow_html=True)
+        else:
+            m = msg.get("meta") or {}
+            img_opt = m.get("image_opt")
+            if img_opt and img_opt.get("thumbnail_data_uri"):
                 st.markdown(
-                    f'<span class="metric-badge">Lang: {m["lang"]}</span>'
-                    f'<span class="metric-badge">Dialect: {m["dialect"]}</span>'
-                    f'<span class="metric-badge">Latency: {m["latency_ms"]} ms</span>'
-                    f'<span class="metric-badge">Cache: {"HIT" if m["cache_hit"] else "MISS"}</span>',
+                    f"""
+                    <div class="med-preview">
+                        <img src="{img_opt['thumbnail_data_uri']}" loading="lazy" decoding="async" alt="Medication" />
+                        <div class="med-cap">WebP {img_opt.get('compressed_kb')}KB (-{img_opt.get('saved_pct')}%)</div>
+                    </div>
+                    """,
                     unsafe_allow_html=True,
                 )
-                if m.get("sources"):
-                    with st.expander(f"{T['sources_expander']} ({len(m['sources'])})"):
-                        for src in m["sources"]:
-                            st.markdown(
-                                f"**{src['title']}** (`{src['category']}` — score: `{src['score']}`)\n\n"
-                                f"> {src['excerpt'][:300]}..."
-                            )
+            if m.get("vision_label"):
+                st.markdown(
+                    f'<div class="box-vision"><strong>VISION EXTRACTED:</strong> {m["vision_label"]}</div>',
+                    unsafe_allow_html=True,
+                )
+            st.markdown(f'<div class="box-assistant">{msg["content"]}</div>', unsafe_allow_html=True)
+            st.markdown(
+                f"""
+                <div class="tag-row">
+                    <span class="eng-tag">LANG:{m.get("lang")}</span>
+                    <span class="eng-tag">DIALECT:{m.get("dialect")}</span>
+                    <span class="eng-tag">LATENCY:{m.get("latency_ms")}ms</span>
+                    <span class="eng-tag">CACHE:{"HIT" if m.get("cache_hit") else "MISS"}</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if m.get("sources"):
+                with st.expander(f"{T['sources']} ({len(m['sources'])})"):
+                    for s in m["sources"]:
+                        st.markdown(
+                            f'<div class="box-source"><strong>{s["title"]}</strong> [{s["category"]} | {s["score"]}]<br/>{s["excerpt"][:320]}</div>',
+                            unsafe_allow_html=True,
+                        )
 
-    typed = st.chat_input(T["chat_placeholder"])
-    prompt = typed or st.session_state.pending_prompt
+    prompt = st.chat_input(T["chat_input"])
     if prompt:
-        st.session_state.pending_prompt = None
         st.session_state.chat_history.append({"role": "user", "content": prompt})
-        with st.chat_message("user"):
-            st.markdown(prompt)
-
-        with st.chat_message("assistant"):
-            with st.spinner(T["spinner_chat"]):
-                payload = {
+        st.markdown(f'<div class="box-user"><strong>USER:</strong> {prompt}</div>', unsafe_allow_html=True)
+        slot = st.empty()
+        slot.markdown(SKELETON_HTML, unsafe_allow_html=True)
+        try:
+            resp = requests.post(
+                f"{API_V1}/chat",
+                json={
                     "session_id": session_id,
                     "message": prompt,
                     "channel": "streamlit",
                     "user_phone": user_phone or None,
                     "category_filter": None if category_filter == "all" else category_filter,
                     "force_dialect": None if dialect_option == "auto" else dialect_option,
-                }
-                try:
-                    resp = requests.post(f"{API_V1}/chat", json=payload, timeout=90)
-                    resp.raise_for_status()
-                    data = resp.json()
-                    st.markdown(data["answer"])
-                    meta = {
+                },
+                timeout=90,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            slot.empty()
+            st.session_state.chat_history.append(
+                {
+                    "role": "assistant",
+                    "content": data["answer"],
+                    "meta": {
                         "lang": data["detected_language"],
                         "dialect": data["detected_dialect"],
                         "latency_ms": data["latency_ms"],
                         "cache_hit": data["cache_hit"],
                         "sources": data.get("sources", []),
-                    }
-                    if is_admin:
-                        st.markdown(
-                            f'<span class="metric-badge">Lang: {meta["lang"]}</span>'
-                            f'<span class="metric-badge">Dialect: {meta["dialect"]}</span>'
-                            f'<span class="metric-badge">Latency: {meta["latency_ms"]} ms</span>'
-                            f'<span class="metric-badge">Cache: {"HIT" if meta["cache_hit"] else "MISS"}</span>',
-                            unsafe_allow_html=True,
-                        )
-                        if meta["sources"]:
-                            with st.expander(f"{T['sources_expander']} ({len(meta['sources'])})"):
-                                for src in meta["sources"]:
-                                    st.markdown(
-                                        f"**{src['title']}** (`{src['category']}` — score: `{src['score']}`)\n\n"
-                                        f"> {src['excerpt'][:300]}..."
-                                    )
-                    st.session_state.chat_history.append(
-                        {"role": "assistant", "content": data["answer"], "meta": meta}
-                    )
-                except Exception as exc:
-                    st.error(f"Error calling RAG API: {exc}")
-
-
-# ---------------------------------------------------------------------------
-# Main View Routing
-# ---------------------------------------------------------------------------
-if view_mode == "client":
-    render_chat_panel(is_admin=False)
-else:
-    tab_chat, tab_ingest, tab_memory, tab_platform = st.tabs(
-        [T["tab_chat"], T["tab_ingest"], T["tab_memory"], T["tab_platform"]]
-    )
-
-    with tab_chat:
-        render_chat_panel(is_admin=True)
-
-    with tab_ingest:
-        col1, col2 = st.columns([2, 1], gap="large")
-        with col1:
-            render_section_header(T["ingest_files_title"], T["ingest_files_help"])
-            uploaded_files = st.file_uploader(
-                T["uploader_label"],
-                type=["pdf", "docx", "json", "csv", "md", "txt"],
-                accept_multiple_files=True,
-                help=f"(!) {T['ingest_files_help']}",
+                    },
+                }
             )
-            c_cat, c_lang = st.columns(2)
-            with c_cat:
-                up_cat = st.selectbox(
-                    T["ingest_cat"],
-                    ["general", "branches", "otc", "skincare", "baby_care", "nuhdeek", "delivery", "wasfaty", "policy"],
-                )
-            with c_lang:
-                up_lang = st.selectbox(T["ingest_lang"], ["ar", "en", "bilingual"])
+            st.rerun()
+        except Exception as exc:
+            slot.empty()
+            st.error(f"API Error: {exc}")
 
-            if st.button(T["btn_index_files"], disabled=not uploaded_files, help=f"(!) {T['btn_index_files_help']}"):
-                progress = st.progress(0)
-                total_chunks = 0
-                for idx, up_file in enumerate(uploaded_files, start=1):
-                    try:
-                        resp = requests.post(
-                            f"{API_V1}/ingest/file",
-                            files={"file": (up_file.name, up_file.getvalue())},
-                            data={"category": up_cat, "language": up_lang},
-                            timeout=180,
-                        )
-                        if resp.ok:
-                            res_json = resp.json()
-                            total_chunks += int(res_json.get("chunks_indexed", 0))
-                            st.success(f"{T['indexed_ok']}: {up_file.name} ({res_json.get('chunks_indexed', 0)} chunks)")
-                        else:
-                            st.error(f"{up_file.name}: {resp.text}")
-                    except Exception as exc:
-                        st.error(f"{up_file.name}: {exc}")
-                    progress.progress(int((idx / len(uploaded_files)) * 100))
-                st.session_state.stats_cache = fetch_collection_stats()
-                st.info(f"Total indexed chunks: {total_chunks}")
-
-            st.divider()
-            render_section_header(T["ingest_text_title"], T["ingest_text_help"])
-            raw_title = st.text_input(T["text_title_label"])
-            raw_body = st.text_area(T["text_body_label"], height=120)
-            if st.button(
-                T["btn_index_text"],
-                disabled=not (raw_title.strip() and len(raw_body.strip()) >= 10),
-                help=f"(!) {T['btn_index_text_help']}",
-            ):
-                try:
-                    resp = requests.post(
-                        f"{API_V1}/ingest/text",
-                        json={"title": raw_title.strip(), "content": raw_body.strip(), "category": up_cat, "language": up_lang},
-                        timeout=60,
-                    )
-                    if resp.ok:
-                        st.success(f"{T['indexed_ok']}: {resp.json()}")
-                        st.session_state.stats_cache = fetch_collection_stats()
-                    else:
-                        st.error(resp.text)
-                except Exception as exc:
-                    st.error(str(exc))
-
-        with col2:
-            render_section_header(T["stats_title"], T["btn_refresh_stats_help"])
-            if st.button(T["btn_refresh_stats"], use_container_width=True, help=f"(!) {T['btn_refresh_stats_help']}"):
-                st.session_state.stats_cache = fetch_collection_stats()
-            st.json(st.session_state.stats_cache)
-
-            st.divider()
-            render_section_header(T["reset_title"], T["btn_reset_col_help"])
-            confirm_reset = st.checkbox(T["confirm_reset"])
-            if st.button(
-                T["btn_reset_col"],
-                disabled=not confirm_reset,
-                use_container_width=True,
-                help=f"(!) {T['btn_reset_col_help']}",
-            ):
-                try:
-                    resp = requests.delete(f"{API_V1}/ingest/collection", timeout=30)
-                    if resp.ok:
-                        st.success(T["reset_ok"])
-                        st.session_state.stats_cache = fetch_collection_stats()
-                    else:
-                        st.error(resp.text)
-                except Exception as exc:
-                    st.error(str(exc))
-
-    with tab_memory:
-        render_section_header(f"{T['mem_title']}: {session_id}", T["btn_load_mem_help"])
-        if st.button(T["btn_load_mem"], help=f"(!) {T['btn_load_mem_help']}"):
-            try:
-                mem = requests.get(f"{API_V1}/memory/{session_id}", timeout=10).json()
-                c1, c2, c3 = st.columns(3)
-                c1.metric("Total Turns", mem.get("total_turns", 0))
-                c2.metric("Preferred Language", mem.get("preferred_language") or "-")
-                c3.metric("Preferred Dialect", mem.get("preferred_dialect") or "-")
-                st.markdown(f"#### {T['mem_summary']}")
-                st.info(mem.get("rolling_summary") or T["mem_no_summary"])
-                st.markdown(f"#### {T['mem_turns']}")
-                st.json(mem.get("recent_turns", []))
-            except Exception as exc:
-                st.error(f"Could not fetch memory: {exc}")
-
-    with tab_platform:
-        render_section_header(T["wa_title"], T["wa_help"])
-        st.code(
-            f"Meta Webhook Endpoint   : {API_BASE_URL}/api/v1/whatsapp/webhook\n"
-            f"Twilio Webhook Endpoint : {API_BASE_URL}/api/v1/whatsapp/twilio/webhook\n"
-            "Business Phone Number   : 01024438012 (+201024438012)\n"
-            "Verify Token            : nahdi_whatsapp_verify_token_01024438012\n"
-            f"Prometheus Metrics      : {API_BASE_URL}/metrics\n"
-            f"Swagger OpenAPI Docs    : {API_BASE_URL}/docs",
-            language="text",
+# --- Tab 2: Knowledge Ingestion ---
+with tab_ingest:
+    c1, c2 = st.columns([2, 1], gap="large")
+    with c1:
+        files = st.file_uploader(
+            T["upload_files"],
+            type=["pdf", "docx", "json", "csv", "md", "txt"],
+            accept_multiple_files=True,
         )
+        fc1, fc2 = st.columns(2)
+        with fc1:
+            up_cat = st.selectbox(T["category"], st.session_state.categories, key="ing_cat")
+        with fc2:
+            up_lang = st.selectbox("Document Language", ["ar", "en", "bilingual"], key="ing_lang")
+
+        if st.button(T["btn_index_files"], disabled=not files):
+            bar = st.progress(0)
+            total = 0
+            for idx, f in enumerate(files, start=1):
+                r = requests.post(
+                    f"{API_V1}/ingest/file",
+                    files={"file": (f.name, f.getvalue())},
+                    data={"category": up_cat, "language": up_lang},
+                    timeout=180,
+                )
+                if r.ok:
+                    cnt = int(r.json().get("chunks_indexed", 0))
+                    total += cnt
+                    st.success(f"{f.name}: {cnt} chunks indexed")
+                else:
+                    st.error(f"{f.name}: {r.text}")
+                bar.progress(int((idx / len(files)) * 100))
+            st.session_state.stats = get_stats()
+            st.info(f"Batch complete: {total} total chunks indexed.")
+
+        st.divider()
+        raw_t = st.text_input(T["raw_title"])
+        raw_b = st.text_area(T["raw_body"], height=110)
+        if st.button(T["btn_index_text"], disabled=not (raw_t.strip() and len(raw_b.strip()) >= 10)):
+            r = requests.post(
+                f"{API_V1}/ingest/text",
+                json={"title": raw_t.strip(), "content": raw_b.strip(), "category": up_cat, "language": up_lang},
+                timeout=60,
+            )
+            if r.ok:
+                st.success(f"Indexed: {r.json()}")
+                st.session_state.stats = get_stats()
+            else:
+                st.error(r.text)
+
+    with c2:
+        st.subheader(T["stats_head"])
+        if st.button(T["btn_stats"], use_container_width=True):
+            st.session_state.stats = get_stats()
+        st.json(st.session_state.stats)
+
+        st.divider()
+        confirm = st.checkbox(T["confirm_reset"])
+        if st.button(T["btn_reset"], disabled=not confirm, use_container_width=True):
+            r = requests.delete(f"{API_V1}/ingest/collection", timeout=30)
+            if r.ok:
+                st.session_state.stats = get_stats()
+                st.success("Collection recreated.")
+            else:
+                st.error(r.text)
+
+# --- Tab 3: Server-Side Paginated Memory (20/Page + Skeleton) ---
+with tab_memory:
+    n1, n2, n3 = st.columns([1, 2, 1])
+    with n1:
+        go_prev = st.button(T["mem_prev"], use_container_width=True)
+    with n2:
+        go_load = st.button(T["mem_load"], use_container_width=True)
+    with n3:
+        go_next = st.button(T["mem_next"], use_container_width=True)
+
+    if go_prev and st.session_state.mem_page > 1:
+        st.session_state.mem_page -= 1
+    if go_next:
+        st.session_state.mem_page += 1
+
+    if go_load or go_prev or go_next:
+        mslot = st.empty()
+        mslot.markdown(SKELETON_HTML, unsafe_allow_html=True)
+        try:
+            mem = requests.get(f"{API_V1}/memory/{session_id}", timeout=10).json()
+            pg = requests.get(
+                f"{API_V1}/memory/{session_id}/messages",
+                params={"page": st.session_state.mem_page, "page_size": 20},
+                timeout=10,
+            ).json()
+            mslot.empty()
+
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Total Rows", pg.get("total", 0))
+            m2.metric("Page", f"{pg.get('page', 1)} / {pg.get('total_pages', 1)}")
+            m3.metric("Language", mem.get("preferred_language") or "-")
+            m4.metric("Dialect", mem.get("preferred_dialect") or "-")
+
+            summary_text = mem.get("rolling_summary") or T["no_summary"]
+            st.markdown(
+                f'<div class="box-summary"><strong>{T["mem_summary"]}:</strong><br/>{summary_text}</div>',
+                unsafe_allow_html=True,
+            )
+            st.json(pg.get("items", []))
+        except Exception as exc:
+            mslot.empty()
+            st.error(f"Memory fetch failed: {exc}")
