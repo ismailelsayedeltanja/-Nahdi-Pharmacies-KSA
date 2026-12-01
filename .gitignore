@@ -1,4 +1,8 @@
 # Python
+Run.md
+git_inist.md
+Database .pdf
+git_inistructions.md
 __pycache__/
 *.py[cod]
 *$py.class
@@ -58,6 +62,5 @@ logs/
 qdrant_storage/
 postgres_data/
 redis_data/
-Run.md
 Link_to_WhatsApp
 git_inistructions
