@@ -1,4 +1,8 @@
 # Python
+Run.md
+git_inist.md
+Database .pdf
+git_inistructions.md
 __pycache__/
 *.py[cod]
 *$py.class
@@ -51,12 +55,16 @@ Makefile
 .ruff_cache/
 htmlcov/
 .coverage
-
+Run.md
 # Local Data & Logs
 logs/
 *.log
 qdrant_storage/
 postgres_data/
 redis_data/
-git_inistructions
 Link_to_WhatsApp
+git_inistructions
+
+
+.run_state.json
+run_all.ps1

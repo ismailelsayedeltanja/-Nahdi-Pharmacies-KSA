@@ -20,7 +20,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-nahdi_rag}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nahdi_secure_password_change_me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nahdi_secure_password_2026}
       POSTGRES_DB: ${POSTGRES_DB:-nahdi_rag_db}
     ports:
       - "5432:5432"
@@ -53,12 +53,16 @@ services:
       dockerfile: docker/Dockerfile.api
     container_name: nahdi-rag-api
     restart: unless-stopped
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
     env_file:
       - .env
     environment:
       QDRANT_URL: http://qdrant:6333
       REDIS_URL: redis://redis:6379/0
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-nahdi_rag}:${POSTGRES_PASSWORD:-nahdi_secure_password_change_me}@postgres:5432/${POSTGRES_DB:-nahdi_rag_db}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-nahdi_rag}:${POSTGRES_PASSWORD:-nahdi_secure_password_2026}@postgres:5432/${POSTGRES_DB:-nahdi_rag_db}
+      FASTEMBED_CACHE_PATH: /home/nahdi/.cache/fastembed
+    volumes:
+      - fastembed_cache:/home/nahdi/.cache/fastembed
     ports:
       - "8000:8000"
     depends_on:
@@ -82,8 +86,21 @@ services:
     depends_on:
       api:
         condition: service_healthy
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: nahdi-ngrok
+    restart: unless-stopped
+    command: ["http", "--url=yummy-perceive-choosy.ngrok-free.dev", "api:8000"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    ports:
+      - "4040:4040"
+    depends_on:
+      api:
+        condition: service_healthy      
 
 volumes:
   qdrant_storage:
   postgres_data:
   redis_data:
+  fastembed_cache:
