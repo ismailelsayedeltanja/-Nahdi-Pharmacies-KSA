@@ -1,6 +1,6 @@
-"""FastAPI Application Factory with Lifespan, Structured Logging, CORS, and Prometheus Metrics."""
-
-from contextlib import asynccontextmanager
+## FastAPI Application Factory with Lifespan, Structured Logging, CORS, and Prometheus Metrics.
+## uvicorn app.main:app
+from contextlib import asynccontextmanager # old >> on_event 
 from uuid import uuid4
 
 import structlog
@@ -17,17 +17,16 @@ from app.db.session import close_database_engine, initialize_database_tables
 
 logger = get_logger(__name__)
 
-
-@asynccontextmanager
+@asynccontextmanager # on_event("startup") # on_event("shutdown")
 async def app_lifespan(app: FastAPI):
-    """Initialize DB tables, Qdrant hybrid collection, and singleton services on startup."""
+    ## Initialize DB tables Qdrant hybrid collection and singleton services on startup
     settings = get_settings()
     configure_structured_logging(settings.log_level)
 
-    container = build_service_container()
+    container = build_service_container() 
     app.state.container = container
 
-    try:
+    try: ##حتى لا ينهار السيرفر لو كانت إحدى قواعد البيانات ما زالت تقل
         await initialize_database_tables()
         await container.qdrant_store.ensure_collection_exists()
         logger.info(
@@ -39,8 +38,8 @@ async def app_lifespan(app: FastAPI):
     except Exception as exc:
         logger.warning("startup_dependency_bootstrap_deferred", error=str(exc))
 
-    yield
-
+    yield ## Graceful Shutdown bamel close lkol el containers
+    await container.groq_client.close()
     await container.qdrant_store.close()
     await container.redis_client.close()
     await close_database_engine()
@@ -48,7 +47,7 @@ async def app_lifespan(app: FastAPI):
 
 
 def create_application() -> FastAPI:
-    """Construct and configure the production FastAPI instance."""
+    #Construct and configure the production FastAPI instance
     settings = get_settings()
     app = FastAPI(
         title=settings.app_name,
@@ -70,7 +69,7 @@ def create_application() -> FastAPI:
         allow_headers=["*"],
     )
 
-    @app.middleware("http")
+    @app.middleware("http") ## يولد X-Request-ID 
     async def attach_request_correlation_id(request: Request, call_next):
         request_id = request.headers.get("X-Request-ID", str(uuid4()))
         structlog.contextvars.clear_contextvars()
