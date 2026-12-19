@@ -1,76 +1,51 @@
-"""Knowledge Base Ingestion & Qdrant Collection Management endpoints."""
-## ملفات PDF 
+"""Knowledge Base Ingestion & Qdrant Collection Management endpoints."""  # وصف الوحدة المسؤولة عن تغذية قاعدة المعرفة وإدارة Qdrant
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+import asyncio  # لتشغيل مهام التقطيع وقراءة الملفات الثقيلة في Thread منفصل بدون تجميد السيرفر
+import logging  # لتسجيل أحداث الفهرسة والأخطاء وعمليات الحذف للمراقبة في البرودكشن
+import os  # لقراءة مفتاح حماية الإدارة ADMIN_API_KEY من متغيرات البيئة عند تفعيله
+import secrets  # لمقارنة مفاتيح الـ API بطريقة آمنة ضد هجمات التوقيت (Timing Attacks)
+import time  # لحساب زمن معالجة وفهرسة كل ملف بالمللي ثانية (Latency Tracking)
+from pathlib import Path  # لتنظيف اسم الملف واستخراج الامتداد بأمان ومنع ثغرة Path Traversal
 
-from app.api.dependencies import ServiceContainer, get_container
-from app.core.config import get_settings
-from app.rag.chunker import build_chunks_from_document, parse_uploaded_file_to_chunks # تقطيع النصوص
-from app.schemas.ingest import CollectionStatsResponse, IngestResponse, IngestTextRequest
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status  # استيراد مكونات FastAPI لبناء المسارات والملفات والحماية
 
-router = APIRouter(prefix="/ingest", tags=["Knowledge Base Ingestion"])
+from app.api.dependencies import ServiceContainer, get_container  # استيراد حاوية الخدمات (Dependency Injection) للوصول لـ Qdrant
+from app.core.config import get_settings  # استيراد إعدادات المشروع مثل اسم الـ Collection في Qdrant
+from app.rag.chunker import build_chunks_from_document, parse_uploaded_file_to_chunks  # دوال استخراج النصوص وتقطيعها إلى Chunks جاهزة للـ Embedding
+from app.schemas.ingest import CollectionStatsResponse, IngestResponse, IngestTextRequest  # نماذج Pydantic للتحقق من المدخلات والمخرجات
 
+logger = logging.getLogger(__name__)  # إنشاء مسجل أحداث (Logger) مخصص لهذا الملف لتتبع عمليات الفهرسة
 
-@router.post("/text", response_model=IngestResponse, summary="Index raw text into Qdrant")
-async def ingest_raw_text(
-    payload: IngestTextRequest,
-    container: ServiceContainer = Depends(get_container),
-) -> IngestResponse:
-    """Chunk, embed (dense + sparse), and upsert a text document into Qdrant."""
-    chunks = build_chunks_from_document(
-        title=payload.title,
-        content=payload.content,
-        category=payload.category,
-        language=payload.language,
-        metadata=payload.metadata,
-    )
-    indexed = await container.qdrant_store.upsert_document_chunks(chunks)
-    return IngestResponse(
-        collection_name=get_settings().qdrant_collection_name,
-        documents_processed=1,
-        chunks_indexed=indexed,
-    )
+ALLOWED_EXTENSIONS: frozenset[str] = frozenset({".pdf", ".docx", ".json", ".csv", ".md", ".txt"})  # قائمة الامتدادات المسموح برفعها لقاعدة المعرفة
+MAX_UPLOAD_SIZE_BYTES: int = 20 * 1024 * 1024  # سقف حجم الملف المرفوع (20 ميجابايت) لمنع استنزاف الرام وهجمات DoS
+READ_CHUNK_SIZE_BYTES: int = 1024 * 1024  # قراءة الملف على دفعات (1 ميجابايت لكل دفعة) بدل تحميله دفعة واحدة بالذاكرة
+
+router = APIRouter(prefix="/ingest", tags=["Knowledge Base Ingestion"])  # تعريف الراوتر الفرعي لمسارات الفهرسة وتجميعها في Swagger
 
 
-@router.post("/file", response_model=IngestResponse, summary="Upload PDF/DOCX/JSON/CSV/MD/TXT to Qdrant")
-async def ingest_uploaded_file(
-    file: UploadFile = File(...),
-    category: str = Form(default="general"),
-    language: str = Form(default="ar"),
-    container: ServiceContainer = Depends(get_container),
-) -> IngestResponse:
-    """Parse an uploaded Nahdi catalog or policy document and index it into Qdrant."""
-    raw_bytes = await file.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
-
-    chunks = parse_uploaded_file_to_chunks(
-        filename=file.filename or "uploaded_doc.txt",
-        raw_bytes=raw_bytes,
-        category=category,
-        language=language,
-    )
-    indexed = await container.qdrant_store.upsert_document_chunks(chunks)
-    return IngestResponse(
-        collection_name=get_settings().qdrant_collection_name,
-        documents_processed=1,
-        chunks_indexed=indexed,
-    )
+async def _verify_ingestion_access(  # دالة حماية (Dependency) لتأمين عمليات الكتابة والحذف في قاعدة المعرفة
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),  # استلام مفتاح الحماية من الـ HTTP Header اختيارياً
+) -> None:  # لا ترجع قيمة، فقط تسمح بالمرور أو ترفض الطلب برمز 401
+    """Enforce X-API-Key when ADMIN_API_KEY is configured in environment."""  # حماية مرنة لا تكسر التطوير وتعمل بصرامة في البرودكشن
+    expected_key = os.getenv("ADMIN_API_KEY") or getattr(get_settings(), "admin_api_key", None)  # قراءة المفتاح السري من البيئة أو الإعدادات
+    if not expected_key:  # إذا لم يتم ضبط المفتاح بعد في بيئة التطوير
+        logger.warning("ADMIN_API_KEY is not set; ingestion/admin endpoint running without auth.")  # تحذير في اللوج بضرورة ضبط المفتاح قبل الإطلاق
+        return  # السماح بالمرور مؤقتاً لعدم كسر التوافق مع Streamlit الحالي
+    if not x_api_key or not secrets.compare_digest(x_api_key, expected_key):  # مقارنة آمنة للمفتاح لمنع هجمات التوقيت
+        raise HTTPException(  # رفض الطلب عند غياب المفتاح أو عدم تطابقه
+            status_code=status.HTTP_401_UNAUTHORIZED,  # كود 401 غير مصرح له
+            detail="Invalid or missing X-API-Key for knowledge base administration.",  # رسالة خطأ واضحة بدون تسريب المفتاح المتوقع
+        )  # نهاية إرجاع خطأ الصلاحية
 
 
-@router.get("/stats", response_model=CollectionStatsResponse, summary="Inspect Qdrant collection stats")
-async def get_qdrant_stats(
-    container: ServiceContainer = Depends(get_container),
-) -> CollectionStatsResponse:
-    """Return total indexed vectors and collection status."""
-    return await container.qdrant_store.get_collection_stats()
-
-
-@router.delete("/collection", summary="Reset Qdrant collection (admin)")
-async def reset_qdrant_collection(
-    container: ServiceContainer = Depends(get_container),
-) -> dict:
-    """Delete and recreate the Qdrant collection."""
-    await container.qdrant_store.delete_collection()
-    await container.qdrant_store.ensure_collection_exists()
-    return {"status": "recreated", "collection_name": get_settings().qdrant_collection_name}
+async def _read_upload_safely(file: UploadFile) -> bytes:  # دالة مساعدة لقراءة الملف المرفوع بأمان مع سقف حجم وإغلاق مضمون
+    """Stream-read an uploaded file while enforcing MAX_UPLOAD_SIZE_BYTES."""  # منع استهلاك الرام عند رفع ملفات ضخمة
+    buffer = bytearray()  # مخزن مؤقت مرن لتجميع دفعات البايتات بكفاءة ذاكرة عالية
+    try:  # بدء كتلة محمية لضمان إغلاق الملف في كل الحالات
+        while chunk := await file.read(READ_CHUNK_SIZE_BYTES):  # قراءة الملف تدريجياً بمقدار 1 ميجابايت في كل دورة
+            buffer.extend(chunk)  # إضافة الدفعة المقروءة للمخزن المؤقت
+            if len(buffer) > MAX_UPLOAD_SIZE_BYTES:  # فحص تجاوز الحد الأقصى المسموح به للحجم
+                raise HTTPException(  # إيقاف القراءة فوراً قبل امتلاء الرام
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,  # كود 413 حجم الملف أكبر من المسموح
+                    detail=f"File exceeds maximum allowed size of {MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)} MB.",  # رسالة توضح الحد الأقصى بالميجابايت
+                )  # 

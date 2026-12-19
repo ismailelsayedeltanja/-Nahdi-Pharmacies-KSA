@@ -1,55 +1,43 @@
-
-# Multi-stage production Dockerfile for FastAPI Advanced RAG Service
-
-
-#بتثبت build-essential لتجميع حزم الـ C-extensions كـ Wheels، والمرحلة الثانية بتنسخ الـ Wheels فقط عشان تقلل حجم الـ Image
-
+# --- Builder Stage using uv ---
 FROM python:3.11-slim AS builder
+COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /uvx /bin/
 
-WORKDIR /build
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
 
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential curl \
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip wheel --no-cache-dir --no-deps --wheel-dir /build/wheels -r requirements.txt
+RUN uv venv /app/.venv && \
+    uv pip install --python /app/.venv/bin/python --no-cache -r requirements.txt
 
 # --- Runtime Stage ---
-
-## إنشاء مستخدم مخصص nahdi (UID 1001) وتشغيل التطبيق تحت صلاحياته بدل root
-## أمان
 FROM python:3.11-slim AS runtime
 
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app
+    PYTHONPATH=/app \
+    PATH="/app/.venv/bin:$PATH"
 
 RUN groupadd --gid 1001 nahdi && useradd --uid 1001 --gid nahdi --shell /bin/bash --create-home nahdi \
     && apt-get update && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /home/nahdi/.cache/fastembed \
+    && chown -R nahdi:nahdi /home/nahdi/.cache
 
-COPY --from=builder /build/wheels /wheels
-RUN pip install --no-cache-dir /wheels/* && rm -rf /wheels
+COPY --from=builder --chown=nahdi:nahdi /app/.venv /app/.venv
+COPY --chown=nahdi:nahdi app/ ./app/
+COPY --chown=nahdi:nahdi data/ ./data/
+COPY --chown=nahdi:nahdi scripts/ ./scripts/
+COPY --chown=nahdi:nahdi alembic.ini pyproject.toml ./
 
-COPY app/ ./app/
-COPY data/ ./data/
-COPY scripts/ ./scripts/
-COPY alembic.ini pyproject.toml ./
-
-RUN chown -R nahdi:nahdi /app
 USER nahdi
-
 EXPOSE 8000
 
-
-
-# فحص دوري كل 30 ثانية على /api/v1/health/live 
-# 
-
-HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
     CMD curl -f http://localhost:8000/api/v1/health/live || exit 1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=*"]
