@@ -1,4 +1,5 @@
 """Multilingual Dense & Sparse Embedding Generator (FastEmbed + BM25 for Arabic/English)."""
+## التخزين في Qdrant
 
 import hashlib
 import math

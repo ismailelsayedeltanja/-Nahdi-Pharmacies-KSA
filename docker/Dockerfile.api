@@ -1,4 +1,9 @@
+
 # Multi-stage production Dockerfile for FastAPI Advanced RAG Service
+
+
+#بتثبت build-essential لتجميع حزم الـ C-extensions كـ Wheels، والمرحلة الثانية بتنسخ الـ Wheels فقط عشان تقلل حجم الـ Image
+
 FROM python:3.11-slim AS builder
 
 WORKDIR /build
@@ -12,6 +17,9 @@ COPY requirements.txt .
 RUN pip wheel --no-cache-dir --no-deps --wheel-dir /build/wheels -r requirements.txt
 
 # --- Runtime Stage ---
+
+## إنشاء مستخدم مخصص nahdi (UID 1001) وتشغيل التطبيق تحت صلاحياته بدل root
+## أمان
 FROM python:3.11-slim AS runtime
 
 WORKDIR /app
@@ -35,6 +43,11 @@ RUN chown -R nahdi:nahdi /app
 USER nahdi
 
 EXPOSE 8000
+
+
+
+# فحص دوري كل 30 ثانية على /api/v1/health/live 
+# 
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
     CMD curl -f http://localhost:8000/api/v1/health/live || exit 1

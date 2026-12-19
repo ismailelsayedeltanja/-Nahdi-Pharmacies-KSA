@@ -1,10 +1,11 @@
 """Knowledge Base Ingestion & Qdrant Collection Management endpoints."""
+## ملفات PDF 
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.api.dependencies import ServiceContainer, get_container
 from app.core.config import get_settings
-from app.rag.chunker import build_chunks_from_document, parse_uploaded_file_to_chunks
+from app.rag.chunker import build_chunks_from_document, parse_uploaded_file_to_chunks # تقطيع النصوص
 from app.schemas.ingest import CollectionStatsResponse, IngestResponse, IngestTextRequest
 
 router = APIRouter(prefix="/ingest", tags=["Knowledge Base Ingestion"])
