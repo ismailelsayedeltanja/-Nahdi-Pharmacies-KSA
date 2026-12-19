@@ -1,5 +1,4 @@
-"""FastAPI application dependency container and lifecycle singletons."""
-
+# بيستقبل الرساله من واتساب او ستريملايت الي انا عملتها
 from dataclasses import dataclass
 
 from fastapi import Request
