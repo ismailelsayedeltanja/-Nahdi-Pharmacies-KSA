@@ -66,7 +66,7 @@ def test_phone_normalization_and_hmac():
     assert normalize_phone_number("01024438012") == "+201024438012"
     assert normalize_phone_number("0501234567") == "+966501234567"
 
-    secret = "test_secret"
+    secret = "test_secret"  # noqa: S105
     body = b'{"object":"whatsapp_business_account"}'
     sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
     assert verify_meta_webhook_signature(body, sig, secret) is True

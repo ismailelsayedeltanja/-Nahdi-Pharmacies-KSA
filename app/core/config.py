@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     api_host: str = "0.0.0.0"
     api_port: int = 8000
-    api_secret_key: str = "change-me-to-a-strong-random-secret-key"
+    api_secret_key: str = ""
     allowed_origins: str = "http://localhost:8501,http://127.0.0.1:8501"
     log_level: str = "INFO"
 
@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     postgres_user: str = "nahdi_rag"
-    postgres_password: str = "nahdi_secure_password_change_me"
+    postgres_password: str = ""
     postgres_db: str = "nahdi_rag_db"
     database_url: str = (
         "postgresql+asyncpg://nahdi_rag:nahdi_secure_password_change_me@localhost:5432/nahdi_rag_db"
@@ -77,7 +77,7 @@ class Settings(BaseSettings):
     whatsapp_provider: Literal["meta", "twilio"] = "meta"
     whatsapp_business_number: str = "01024438012"
     whatsapp_business_number_e164: str = "+201024438012"
-    whatsapp_verify_token: str = "nahdi_whatsapp_verify_token_01024438012"
+    whatsapp_verify_token: str = ""
     meta_whatsapp_access_token: str = ""
     meta_whatsapp_phone_number_id: str = ""
     meta_whatsapp_app_secret: str = ""

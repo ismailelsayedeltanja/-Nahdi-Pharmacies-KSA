@@ -3,21 +3,22 @@
 param(  # تعريف معاملات التشغيل للتحكم في وضع الفحص حسب الحاجة
     [switch]$Fix,  # تفعيل الإصلاح التلقائي لمشاكل الكود عبر Ruff (مثل .\check.ps1 -Fix)
     [switch]$Strict,  # وضع صارم يفشل السكريبت عند غياب أي أداة فحص أو وجود تحذيرات أمنية/أنواع
-    [switch]$Fast,  # وضع سريع يتخطى الاختبارات وفحص الأنواع لفحص فوري في ثانية واحدة
+    [switch]$Fast,  # وضع سريع يتخطى الاختبارات وفحص الأنواع لفحص فوري في ثوانٍ
     [switch]$Up  # تشغيل docker compose تلقائياً إذا نجحت جميع مراحل الفحص بنسبة 100%
 )  # نهاية تعريف المعاملات
 
 Set-StrictMode -Version Latest  # تفعيل الوضع الصارم في PowerShell لكشف أي متغير غير معرّف داخل السكريبت نفسه
-$ErrorActionPreference = "Continue"  # منع توقف PowerShell الكاذب عند تحذيرات stderr مع فحص LASTEXITCODE بدقة يدوياً
+$ErrorActionPreference = "Continue"  # منع توقف PowerShell 5.1 الكاذب بسبب تحذيرات stderr مع فحص LASTEXITCODE يدوياً
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8  # توحيد ترميز المخرجات إلى UTF-8 لعرض النصوص العربية والرموز بشكل سليم
 
 $ProjectRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }  # تحديد المسار الجذري للمشروع بدقة سواء شُغّل مباشرة أو من مجلد آخر
 Push-Location $ProjectRoot  # الانتقال لمجلد المشروع لضمان صحة المسارات النسبية أثناء الفحص
 
-$TargetDirs = @("app", "streamlit_app", "scripts", "tests") | Where-Object { Test-Path $_ }  # حصر مجلدات الكود الموجودة فعلياً فقط لتجنب أي خطأ مسار مفقود
+$TargetDirs = @(@("app", "streamlit_app", "scripts", "tests") | Where-Object { Test-Path $_ })  # تغليف المجلدات بـ @() لضمان بقائها مصفوفة دائماً حتى لو وُجد مجلد واحد
 $Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()  # بدء مؤقت عالي الدقة لحساب الزمن الكلي للفحص
 $Results = New-Object System.Collections.Generic.List[object]  # قائمة لتسجيل نتيجة وزمن كل مرحلة لعرض جدول ملخص نهائي
 $HasFailure = $false  # مؤشر عام يحدد هل فشلت أي مرحلة حرجة تمنع تشغيل Docker
+$HasDevProfile = (Test-Path "docker-compose.yml") -and (Select-String -Path "docker-compose.yml" -Pattern "profiles:\s*\[.*dev.*\]" -Quiet)  # كشف وجود dev profile تلقائياً لمنع التعارض في الإنتاج
 
 function Add-Result {  # دالة مساعدة لتسجيل حالة كل مرحلة في التقرير النهائي بشكل موحد
     param(  # معاملات نتيجة المرحلة
@@ -39,15 +40,15 @@ function Test-Tool {  # دالة سريعة للتحقق من وجود أداة 
     return $null -ne (Get-Command $Name -ErrorAction SilentlyContinue)  # إرجاع True إذا كانت الأداة متاحة
 }  # نهاية دالة Test-Tool
 
-function Invoke-Ruff {  # دالة ذكية تشغل Ruff محلياً أو عبر uvx تلقائياً بدون تلويث البيئة الافتراضية
+function Invoke-Ruff {  # دالة تشغيل Ruff مع عزل المخرجات عن كود الخروج عبر Out-Host
     param([string[]]$RuffArgs)  # معاملات التشغيل الممررة إلى Ruff
     if (Test-Tool "ruff") {  # الأولوية لنسخة ruff المثبتة محلياً لأنها فورية
-        & ruff @RuffArgs  # تنفيذ ruff مباشرة مع تمرير جميع المعاملات
-        return $LASTEXITCODE  # إرجاع كود الخروج الحقيقي
+        & ruff @RuffArgs | Out-Host  # طباعة نتائج ruff مباشرة للشاشة لمنع اختلاطها مع قيمة الإرجاع
+        return [int]$LASTEXITCODE  # إرجاع كود الخروج الرقمي الصافي (0 عند النجاح)
     }  # نهاية حالة ruff المحلي
-    if (Test-Tool "uvx") {  # البديل الحديث: تشغيل ruff معزولاً عبر أداة Astral uvx
-        & uvx ruff @RuffArgs  # تنفيذ ruff عبر uvx بدون الحاجة لـ pip install
-        return $LASTEXITCODE  # إرجاع كود الخروج الحقيقي
+    if (Test-Tool "uvx") {  # البديل الحديث: تشغيل ruff معزولاً عبر Astral uvx
+        & uvx ruff @RuffArgs | Out-Host  # طباعة النتائج مباشرة للشاشة بدون تلويث الـ Pipeline
+        return [int]$LASTEXITCODE  # إرجاع كود الخروج الرقمي الصافي
     }  # نهاية حالة uvx
     return -1  # إرجاع -1 للإشارة إلى أن الأداة غير متوفرة حالياً
 }  # نهاية دالة Invoke-Ruff
@@ -59,25 +60,28 @@ try {  # بدء كتلة التنفيذ المحمية لضمان العودة �
     # --- المرحلة 1: فحص ترميز UTF-8 وسلامة بناء جملة Python ---
     $t = [System.Diagnostics.Stopwatch]::StartNew()  # مؤقت المرحلة الأولى
     Write-Host "[1/6] Checking UTF-8 encoding & Python syntax..." -ForegroundColor Cyan  # إعلان بدء المرحلة الأولى
-    $badEncoding = @()  # قائمة لحفظ أي ملف بايثون يحتوي ترميزاً معطوباً أو غير صالح لـ UTF-8
+    $badEncoding = New-Object System.Collections.Generic.List[string]  # قائمة آمنة لحفظ أي ملف بايثون بترميز معطوب أو BOM
     $utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)  # مفسر UTF-8 صارم يرفض البايتات التالفة تلقائياً
     foreach ($dir in $TargetDirs) {  # المرور على جميع مجلدات الكود المستهدفة
-        $pyFiles = Get-ChildItem -Path $dir -Recurse -Filter "*.py" -File  # جلب كل ملفات بايثون الفرعية
+        $pyFiles = @(Get-ChildItem -Path $dir -Recurse -Filter "*.py" -File -ErrorAction SilentlyContinue)  # تغليف بـ @() لمنع خطأ foreach على null في PS 5.1
         foreach ($pf in $pyFiles) {  # فحص كل ملف بايثون على حدة
             try {  # محاولة فك ترميز الملف بـ UTF-8 الصارم
                 $raw = [System.IO.File]::ReadAllBytes($pf.FullName)  # قراءة بايتات الملف الخام
-                [void]$utf8Strict.GetString($raw)  # التحقق من سلامة الترميز (ضروري جداً مع التعليقات العربية)
-                if ($raw.Length -ge 3 -and $raw[0] -eq 0xEF -and $raw[1] -eq 0xBB -and $raw[2] -eq 0xBF) {  # كشف وجود BOM الذي يربك بعض أدوات Linux
-                    $badEncoding += "$($pf.FullName) (UTF-8 BOM detected)"  # تسجيل تحذير وجود BOM
+                [void]$utf8Strict.GetString($raw)  # التحقق من سلامة الترميز (ضروري مع التعليقات العربية)
+                if ($raw.Length -ge 3 -and $raw[0] -eq 0xEF -and $raw[1] -eq 0xBB -and $raw[2] -eq 0xBF) {  # كشف وجود UTF-8 BOM الذي يربك بعض أدوات Linux
+                    $badEncoding.Add("$($pf.FullName) (UTF-8 BOM detected)")  # تسجيل تحذير وجود BOM
                 }  # نهاية فحص BOM
             } catch {  # في حال كان الملف بترميز Windows-1256 أو غير UTF-8
-                $badEncoding += "$($pf.FullName) (Invalid UTF-8)"  # تسجيل الملف التالف
+                $badEncoding.Add("$($pf.FullName) (Invalid UTF-8)")  # تسجيل الملف التالف
             }  # نهاية التقاط خطأ الترميز
         }  # نهاية حلقة الملفات
     }  # نهاية حلقة المجلدات
 
-    & python -m compileall -q @TargetDirs  # فحص SyntaxError وIndentationError في جميع ملفات المشروع
-    $compileExit = $LASTEXITCODE  # حفظ كود خروج الفحص التركيبي
+    $compileExit = 0  # تهيئة كود خروج الفحص التركيبي
+    if ($TargetDirs.Count -gt 0) {  # التأكد من وجود مجلدات كود قبل تشغيل compileall
+        & python -m compileall -q @TargetDirs  # فحص SyntaxError وIndentationError في جميع ملفات المشروع
+        $compileExit = $LASTEXITCODE  # حفظ كود خروج الفحص التركيبي
+    }  # نهاية فحص compileall
     $t.Stop()  # إيقاف مؤقت المرحلة
     if ($compileExit -ne 0 -or $badEncoding.Count -gt 0) {  # التحقق من نجاح الترميز والـ Syntax معاً
         foreach ($be in $badEncoding) { Write-Host "  ERROR: $be" -ForegroundColor Red }  # طباعة الملفات ذات الترميز الخاطئ
@@ -91,15 +95,15 @@ try {  # بدء كتلة التنفيذ المحمية لضمان العودة �
     $t = [System.Diagnostics.Stopwatch]::StartNew()  # مؤقت المرحلة الثانية
     Write-Host "[2/6] Running Ruff (py311 fatal bugs, FastAPI async & SAST security)..." -ForegroundColor Cyan  # إعلان بدء فحص Ruff
     $ruffRules = if ($Strict) { "E9,F63,F7,F82,B,ASYNC,S" } else { "E9,F63,F7,F82,ASYNC,S105,S106,S307,S608" }  # قواعد قاتلة وأمنية (حقن SQL، eval، أسرار، async)
-    $ruffCmdArgs = @("check") + $TargetDirs + @("--target-version", "py311", "--select", $ruffRules)  # مطابقة قواعد الفحص لإصدار Python 3.11 في Docker
+    $ruffCmdArgs = @("check") + $TargetDirs + @("--target-version", "py311", "--select", $ruffRules)  # مطابقة قواعد الفحص لإصدار Python 3.11 داخل Docker
     if ($Fix) { $ruffCmdArgs += "--fix" }  # إضافة الإصلاح التلقائي عند تمرير -Fix
     $ruffExit = Invoke-Ruff -RuffArgs $ruffCmdArgs  # تشغيل Ruff عبر النسخة المحلية أو uvx
     $t.Stop()  # إيقاف المؤقت
     if ($ruffExit -eq -1) {  # إذا لم يكن Ruff أو uvx متوفراً
-        $statusRuff = if ($Strict) { $HasFailure = $true; "FAIL" } else { "SKIP" }  # فشل في الوضع الصارم أو تخطي مرن في الوضع العادي
+        $statusRuff = if ($Strict) { $HasFailure = $true; "FAIL" } else { "SKIP" }  # فشل في الوضع الصارم أو تخطي مرن في العادي
         Write-Host "  INFO: Install 'ruff' or 'uv' for instant py311 bug & security checks (pip install ruff)" -ForegroundColor Yellow  # إرشاد للتثبيت
         Add-Result "2. Ruff (py311+SAST)" $statusRuff $t.Elapsed.TotalSeconds "ruff/uvx not installed"  # تسجيل الحالة
-    } elseif ($ruffExit -ne 0) {  # في حال اكتشاف أخطاء قاتلة أو ثغرات
+    } elseif ($ruffExit -ne 0) {  # في حال اكتشاف أخطاء قاتلة أو ثغرات حقيقية
         Add-Result "2. Ruff (py311+SAST)" "FAIL" $t.Elapsed.TotalSeconds "Fatal bugs or security issues found"  # تسجيل الفشل
         $HasFailure = $true  # منع تشغيل Docker قبل الإصلاح
     } else {  # في حال خلو الكود من الأخطاء
@@ -124,13 +128,13 @@ try {  # بدء كتلة التنفيذ المحمية لضمان العودة �
         @{ Name = "Google API Key"; Pattern = "AIza[0-9A-Za-z\-_]{35}" },  # كشف مفتاح Google المسرب
         @{ Name = "Private Key Block"; Pattern = "-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----" }  # كشف المفاتيح الخاصة
     )  # نهاية مصفوفة الأنماط
-    $scanDirs = $TargetDirs + (@("docker") | Where-Object { Test-Path $_ })  # فحص مجلدات الكود وملفات Docker فقط (باستثناء .env)
+    $scanDirs = @($TargetDirs) + @(if (Test-Path "docker") { "docker" })  # تجميع آمن لمجلدات الفحص كمصفوفة دائماً
     foreach ($dir in $scanDirs) {  # المرور على المجلدات المستهدفة
-        $codeFiles = Get-ChildItem -Path $dir -Recurse -File  # جلب الملفات داخل المجلد
+        $codeFiles = @(Get-ChildItem -Path $dir -Recurse -File -ErrorAction SilentlyContinue)  # تغليف بـ @() لحماية حلقة foreach من null
         foreach ($cf in $codeFiles) {  # فحص كل ملف ضد جميع أنماط الأسرار
             foreach ($sp in $secretPatterns) {  # اختبار كل نمط مفتاح سري
-                $matchesFound = Select-String -Path $cf.FullName -Pattern $sp.Pattern -ErrorAction SilentlyContinue  # البحث السريع داخل الملف
-                if ($matchesFound) {  # في حال العثور على مفتاح حقيقي داخل الكود
+                $matchesFound = @(Select-String -Path $cf.FullName -Pattern $sp.Pattern -ErrorAction SilentlyContinue)  # البحث السريع داخل الملف وتغليفه كمصفوفة
+                if ($matchesFound.Count -gt 0) {  # في حال العثور على مفتاح حقيقي داخل الكود
                     $secretHits.Add("LEAK [$($sp.Name)] in $($cf.FullName):$($matchesFound[0].LineNumber)")  # تسجيل المسار ورقم السطر بدون طباعة المفتاح نفسه
                 }  # نهاية تسجيل التسريب
             }  # نهاية حلقة الأنماط
@@ -151,8 +155,9 @@ try {  # بدء كتلة التنفيذ المحمية لضمان العودة �
         $t.Stop()  # إيقاف المؤقت
         Add-Result "4. Type Check" "SKIP" $t.Elapsed.TotalSeconds "Skipped (-Fast mode)"  # تسجيل التخطي
     } elseif (Test-Tool "mypy") {  # تشغيل mypy إذا كان مثبتاً لاكتشاف تعارض الـ Schemas والأنواع
-        Write-Host "[4/6] Running static type check (mypy --python-version 3.11)..." -ForegroundColor Cyan  # إعلان بدء فحص الأنواع
-        & mypy app --python-version 3.11 --ignore-missing-imports --no-error-summary  # فحص أنواع مجلد app المستهدف لبايثون 3.11
+        Write-Host "[4/6] Running static type check (mypy on app/)..." -ForegroundColor Cyan  # إعلان بدء فحص الأنواع
+        $localPyVer = ([string](& python -c "import sys; print(sys.version_info.major, sys.version_info.minor, sep=chr(46))")).Trim()
+        & mypy app --python-version $localPyVer --ignore-missing-imports --follow-imports=silent --no-error-summary
         $mypyExit = $LASTEXITCODE  # حفظ نتيجة الفحص
         $t.Stop()  # إيقاف المؤقت
         if ($mypyExit -ne 0) {  # تقييم نتيجة mypy
@@ -167,9 +172,9 @@ try {  # بدء كتلة التنفيذ المحمية لضمان العودة �
         Add-Result "4. Type Check" $statusMypy $t.Elapsed.TotalSeconds "mypy not installed (optional)"  # تسجيل الحالة
     }  # نهاية المرحلة الرابعة
 
-    # --- المرحلة 5: التحقق من جاهزية Docker وصحة docker-compose.yml (Prod + Dev) وملفات Dockerfile ---
+    # --- المرحلة 5: التحقق من جاهزية Docker وصحة docker-compose.yml وملفات Dockerfile ---
     $t = [System.Diagnostics.Stopwatch]::StartNew()  # مؤقت المرحلة الخامسة
-    Write-Host "[5/6] Validating Docker daemon, Compose (prod + dev) & Dockerfiles..." -ForegroundColor Cyan  # إعلان بدء فحص الحاويات
+    Write-Host "[5/6] Validating Docker daemon, Compose & Dockerfiles..." -ForegroundColor Cyan  # إعلان بدء فحص الحاويات
     $dockerErrors = New-Object System.Collections.Generic.List[string]  # قائمة أخطاء طبقة الحاويات
     if (-not (Test-Tool "docker")) {  # التأكد من تثبيت Docker CLI
         $dockerErrors.Add("docker CLI not found in PATH")  # تسجيل غياب Docker
@@ -178,13 +183,15 @@ try {  # بدء كتلة التنفيذ المحمية لضمان العودة �
         if ($LASTEXITCODE -ne 0) {  # تنبيه واضح بدلاً من خطأ Pipe غامض
             $dockerErrors.Add("Docker Engine is not running (start Docker Desktop first)")  # رسالة توجيهية واضحة
         }  # نهاية فحص محرك Docker
-        & docker compose config -q  # التحقق من صحة docker-compose.yml لوضع الإنتاج (بدون dev profile)
+        & docker compose config -q  # التحقق من صحة docker-compose.yml لوضع الإنتاج الأساسي
         if ($LASTEXITCODE -ne 0) { $dockerErrors.Add("docker-compose.yml invalid in prod profile") }  # تسجيل خطأ ملف الإنتاج
-        & docker compose --profile dev config -q  # التحقق من صحة docker-compose.yml لوضع التطوير (مع ngrok)
-        if ($LASTEXITCODE -ne 0) { $dockerErrors.Add("docker-compose.yml invalid in dev profile") }  # تسجيل خطأ ملف التطوير
+        if ($HasDevProfile) {  # فحص ملف التطوير فقط إذا كان dev profile معرفاً في Compose
+            & docker compose --profile dev config -q  # التحقق من صحة docker-compose.yml مع خدمة ngrok
+            if ($LASTEXITCODE -ne 0) { $dockerErrors.Add("docker-compose.yml invalid in dev profile") }  # تسجيل خطأ ملف التطوير
+        }  # نهاية فحص dev profile
         foreach ($df in @("docker/Dockerfile.api", "docker/Dockerfile.streamlit")) {  # فحص وجود ملفات البناء الأساسية
             if (-not (Test-Path $df)) { $dockerErrors.Add("Missing Dockerfile: $df") }  # تسجيل غياب أي Dockerfile
-            elseif (Test-Tool "hadolint") {  # إذا كانت أداة فحص Dockerfiles الحديثة hadolint مثبتة
+            elseif (Test-Tool "hadolint") {  # تشغيل hadolint تلقائياً لفحص أمان الـ Dockerfile إن وُجدت
                 & hadolint --failure-threshold error $df  # فحص أفضل ممارسات الأمان في الـ Dockerfile
                 if ($LASTEXITCODE -ne 0) { $dockerErrors.Add("hadolint error in $df") }  # تسجيل خطأ hadolint
             }  # نهاية فحص hadolint
@@ -196,7 +203,7 @@ try {  # بدء كتلة التنفيذ المحمية لضمان العودة �
         Add-Result "5. Docker & Compose" "FAIL" $t.Elapsed.TotalSeconds "$($dockerErrors.Count) container config error(s)"  # تسجيل الفشل
         $HasFailure = $true  # منع التشغيل
     } else {  # في حال سلامة إعدادات Docker
-        Add-Result "5. Docker & Compose" "PASS" $t.Elapsed.TotalSeconds "Engine up; prod & dev compose valid"  # تسجيل النجاح
+        Add-Result "5. Docker & Compose" "PASS" $t.Elapsed.TotalSeconds "Engine up; compose & Dockerfiles valid"  # تسجيل النجاح
     }  # نهاية المرحلة الخامسة
 
     # --- المرحلة 6: تشغيل الاختبارات الآلية (Unit Tests via pytest) ---
@@ -206,12 +213,12 @@ try {  # بدء كتلة التنفيذ المحمية لضمان العودة �
         Add-Result "6. Unit Tests" "SKIP" $t.Elapsed.TotalSeconds "Skipped (-Fast mode)"  # تسجيل التخطي
     } elseif (Test-Tool "pytest") {  # تشغيل pytest إذا كانت مثبتة
         Write-Host "[6/6] Running unit tests (pytest)..." -ForegroundColor Cyan  # إعلان بدء الاختبارات
-        & pytest -q --maxfail=3  # تشغيل الاختبارات والتوقف السريع بعد 3 إخفاقات لتوفير الوقت
+        & pytest -q --maxfail=3 -o asyncio_default_fixture_loop_scope=function  # تشغيل الاختبارات بنطاق function صريح لإزالة تحذير pytest-asyncio
         $pytestExit = $LASTEXITCODE  # حفظ نتيجة الاختبارات
         $t.Stop()  # إيقاف المؤقت
         if ($pytestExit -ne 0) {  # عند فشل أي اختبار وحدة
             Add-Result "6. Unit Tests" "FAIL" $t.Elapsed.TotalSeconds "Unit test failures detected"  # تسجيل الفشل
-            $HasFailure = $true  # منع نشر كود يكسر الاختبارات (مثل Guardrails واللهجات)
+            $HasFailure = $true  # منع نشر كود يكسر الاختبارات
         } else {  # عند نجاح جميع الاختبارات
             Add-Result "6. Unit Tests" "PASS" $t.Elapsed.TotalSeconds "All tests passed"  # تسجيل النجاح
         }  # نهاية تقييم الاختبارات
@@ -235,10 +242,14 @@ try {  # بدء كتلة التنفيذ المحمية لضمان العودة �
     Write-Host "ALL QUALITY & SECURITY GATES PASSED in ${totalSec}s - SAFE FOR DOCKER!" -ForegroundColor Green  # إعلان النجاح الكامل
 
     if ($Up) {  # في حال طلب المستخدم التشغيل التلقائي بعد نجاح الفحص (.\check.ps1 -Up)
-        Write-Host "Launching Docker Compose (dev profile)..." -ForegroundColor Cyan  # إعلان بدء بناء وتشغيل الحاويات
-        & docker compose --profile dev up -d --build  # بناء وتشغيل جميع الخدمات مع ngrok
+        Write-Host "Launching Docker Compose..." -ForegroundColor Cyan  # إعلان بدء بناء وتشغيل الحاويات
+        if ($HasDevProfile) {  # تفعيل dev profile تلقائياً إذا كان معرفاً في docker-compose.yml
+            & docker compose --profile dev up -d --build  # بناء وتشغيل جميع الخدمات بما فيها ngrok
+        } else {  # التشغيل القياسي إذا لم يوجد dev profile
+            & docker compose up -d --build  # بناء وتشغيل الخدمات الأساسية
+        }  # نهاية فحص البروفايل
         exit $LASTEXITCODE  # إرجاع كود خروج Docker مباشرة
     }  # نهاية التشغيل التلقائي
 } finally {  # ضمان استعادة المسار الأصلي للمستخدم في PowerShell دائماً
     Pop-Location  # العودة للمجلد الذي كان يقف فيه المستخدم قبل التشغيل
-}  # نهاية الكتلة المحمية
+}  
