@@ -47,8 +47,8 @@ class RedisMemoryClient:
         try:
             client = await self.connect()
             key = f"nahdi:mem:turns:{session_id}"
-            await client.rpush(key, json.dumps(turn, ensure_ascii=False))
-            await client.ltrim(key, -window_size, -1)
+            await client.rpush(key, json.dumps(turn, ensure_ascii=False))  # type: ignore[misc]
+            await client.ltrim(key, -window_size, -1)  # type: ignore[misc]
             await client.expire(key, self._ttl)
         except Exception as exc:
             logger.warning("redis_append_turn_failed", session_id=session_id, error=str(exc))
@@ -58,7 +58,7 @@ class RedisMemoryClient:
         try:
             client = await self.connect()
             key = f"nahdi:mem:turns:{session_id}"
-            raw_items = await client.lrange(key, 0, -1)
+            raw_items = await client.lrange(key, 0, -1)  # type: ignore[misc]
             return [json.loads(item) for item in raw_items]
         except Exception as exc:
             logger.warning("redis_get_turns_failed", session_id=session_id, error=str(exc))
@@ -123,6 +123,6 @@ class RedisMemoryClient:
             current = await client.incr(key)
             if current == 1:
                 await client.expire(key, window_seconds)
-            return current <= max_requests
+            return current <= max_requests  # type: ignore[no-any-return]
         except Exception:
             return True

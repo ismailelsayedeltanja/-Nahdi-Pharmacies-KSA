@@ -261,12 +261,12 @@ class GroqLLMClient:
                 async with self._semaphore:
                     stream = await self._client.chat.completions.create(
                         model=candidate_model,
-                        messages=messages,
+                        messages=messages,  # type: ignore[arg-type]
                         temperature=resolved_temp,
                         max_tokens=resolved_max_tokens,
                         stream=True,
                     )
-                    async for chunk in stream:
+                    async for chunk in stream:  # type: ignore[union-attr]
                         delta = chunk.choices[0].delta.content
                         if delta:
                             emitted_any = True

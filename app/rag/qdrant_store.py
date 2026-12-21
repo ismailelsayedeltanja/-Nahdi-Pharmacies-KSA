@@ -27,7 +27,7 @@ class QdrantHybridStore:
         self._client = AsyncQdrantClient(
             url=self._settings.qdrant_url,
             api_key=self._settings.qdrant_api_key or None,
-            timeout=15.0,
+            timeout=int(15.0),
         )
         self._collection = self._settings.qdrant_collection_name
 

@@ -15,6 +15,7 @@ Production engineering patterns implemented:
 """
 
 from __future__ import annotations
+from typing import Any
 
 import math
 import re
@@ -78,7 +79,7 @@ class DocumentReranker:
 
     def __init__(self, *, dedup_similarity_threshold: float = 0.80) -> None:
         self._settings = get_settings()
-        self._model = None
+        self._model: Any = None
         self._attempted_load = False
         self._load_lock = threading.Lock()
         self._dedup_threshold = dedup_similarity_threshold

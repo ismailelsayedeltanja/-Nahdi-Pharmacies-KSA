@@ -60,4 +60,4 @@ def build_service_container() -> ServiceContainer:
 
 def get_container(request: Request) -> ServiceContainer:
     """FastAPI dependency returning the ServiceContainer from app.state."""
-    return request.app.state.container
+    return request.app.state.container  # type: ignore[no-any-return]
