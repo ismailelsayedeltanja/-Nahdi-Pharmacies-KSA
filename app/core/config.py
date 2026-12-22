@@ -22,8 +22,8 @@ class Settings(BaseSettings):  # كلاس الإعدادات الرئيسي يق
         case_sensitive=False,  # قبول GROQ_API_KEY أو groq_api_key بدون حساسية لحالة الأحرف
         str_strip_whitespace=True,  # حذف المسافات الزائدة تلقائياً حول أي قيمة منسوخة في .env
         frozen=True,  # جعل الإعدادات للقراءة فقط بعد التحميل لمنع تعديلها وقت تشغيل async
-        extra="ignore",  # تجاهل المتغيرات الأخرى الموجودة في .env مثل إعدادات ngrok أو Streamlit
-        ) 
+        extra="ignore",  ) # تجاهل المتغيرات الأخرى الموجودة في .env مثل إعدادات ngrok أو Streamlit
+        
 
     #  Application 
     app_name: str = "Nahdi Pharmacy Advanced RAG"  # اسم الخدمة المعروض في Swagger واللوجات
@@ -37,23 +37,25 @@ class Settings(BaseSettings):  # كلاس الإعدادات الرئيسي يق
     allowed_origins: str = "http://localhost:8501,http://127.0.0.1:8501"  # نطاقات المتصفح المسموح لها بالاتصال (CORS)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"  # مستوى تفصيل السجلات
 
-    # --- Groq LLM ---  # إعدادات نماذج اللغة السحابية
+    #  Groq LLM   # API key for LLMs
     groq_api_key: str = Field(default="", repr=False)  # مفتاح Groq السري ويُقرأ من .env فقط
     groq_primary_model: str = "llama-3.3-70b-versatile"  # النموذج الرئيسي لتوليد الإجابات الدقيقة
+            # "openai/gpt-oss-120b" in .env for production, "llama-3.3-70b-versatile" for local testing
     groq_fast_model: str = "llama-3.1-8b-instant"  # النموذج السريع للمهام الخفيفة مثل إعادة صياغة السؤال
-    groq_temperature: float = Field(default=0.2, ge=0.0, le=1.5)  # درجة العشوائية (منخفضة لدقة المعلومات الدوائية)
-    groq_max_tokens: int = Field(default=1024, ge=64, le=8192)  # الحد الأقصى لطول رد النموذج الواحد
+            # "openai/gpt-oss-20b" in .env for production, "llama-3.1-8b-instant" for local testing
+    groq_temperature: float = Field(default=0.1, ge=0.0, le=1.5)  # Hallucination control
+    groq_max_tokens: int = Field(default=1024, ge=64, le=8192)  # Max Leength of generated answer
     groq_timeout_seconds: int = Field(default=30, ge=5, le=120)  # مهلة انتظار رد Groq قبل إلغاء الطلب
 
-    # --- Embeddings & Reranking ---  # إعدادات المتجهات وإعادة الترتيب
-    embedding_provider: Literal["fastembed", "hash_fallback"] = "fastembed"  # مزود توليد المتجهات
-    embedding_model_name: str = "intfloat/multilingual-e5-large"  # اسم نموذج المتجهات الدلالية متعدد اللغات
+    #  Embeddings & Reranking  
+    embedding_provider: Literal["fastembed", "hash_fallback"] = "fastembed"  #  provider Vector Embeddings fallback for embeddings
+    embedding_model_name: str = "intfloat/multilingual-e5-large"  # Model name for generating embeddings
     embedding_dimension: int = Field(default=1024, ge=64, le=4096)  # بُعد المتجه الدلالي ويجب أن يطابق النموذج وQdrant
     sparse_embedding_model: str = "Qdrant/bm25"  # نموذج البحث المعجمي للكلمات والجرعات الدقيقة
     reranker_enabled: bool = True  # تفعيل طبقة إعادة الترتيب لرفع دقة النتائج النهائية
-    reranker_model_name: str = "BAAI/bge-reranker-v2-m3"  # اسم نموذج الـ Cross-Encoder لإعادة الترتيب
+    reranker_model_name: str = "BAAI/bge-reranker-v2-m3"  # اسم نموذج  Cross-Encoder لإعادة الترتيب
 
-    # --- Qdrant Vector Database ---  # إعدادات قاعدة بيانات المتجهات والاسترجاع
+    #  Qdrant Vector Database 
     qdrant_url: str = "http://localhost:6333"  # رابط خادم Qdrant (في Docker يتغير إلى http://qdrant:6333)
     qdrant_api_key: str = Field(default="", repr=False)  # مفتاح Qdrant عند استخدام نسخة سحابية أو محمية
     qdrant_collection_name: str = Field(default="nahdi_pharmacy_kb", min_length=1)  # اسم مجموعة المعرفة داخل Qdrant
@@ -64,48 +66,48 @@ class Settings(BaseSettings):  # كلاس الإعدادات الرئيسي يق
     rag_enable_multi_query: bool = True  # تفعيل توليد عدة صيغ بحث لرفع نسبة الاستدعاء (Recall)
     rag_enable_hybrid_search: bool = True  # تفعيل دمج البحث الدلالي (Dense) والمعجمي (BM25)
 
-    # --- PostgreSQL ---  # إعدادات الذاكرة الدائمة L2
-    postgres_host: str = "localhost"  # عنوان خادم PostgreSQL (في Docker يتغير إلى postgres)
+    #  PostgreSQL   # memory L2 الدائمه
+    postgres_host: str = "localhost"  # عنوان خادم PostgreSQL 
     postgres_port: int = Field(default=5432, ge=1, le=65535)  # منفذ PostgreSQL مع التحقق من النطاق
     postgres_user: str = "nahdi_rag"  # اسم مستخدم قاعدة البيانات
     postgres_password: str = Field(default="", repr=False)  # كلمة السر من .env فقط ومخفية عن الطباعة
     postgres_db: str = "nahdi_rag_db"  # اسم قاعدة البيانات
     database_url: str = Field(default="", repr=False)  # رابط الاتصال الكامل؛ يُبنى تلقائياً لو تُرك فارغاً
 
-    # --- Redis & Memory ---  # إعدادات الذاكرة السريعة L1 والكاش وحماية المعدل
-    redis_url: str = Field(default="redis://localhost:6379/0", repr=False)  # رابط Redis (مخفي لاحتمال احتوائه على باسورد)
-    memory_short_term_window: int = Field(default=10, ge=2, le=50)  # عدد الرسائل الأخيرة المحفوظة في الذاكرة القصيرة
-    memory_summary_trigger_turns: int = Field(default=12, ge=4, le=100)  # عدد الرسائل الذي يُطلق تلخيص L2 التلقائي
-    memory_ttl_seconds: int = Field(default=86400, ge=60)  # مدة بقاء ذاكرة الجلسة في Redis (24 ساعة افتراضياً)
-    semantic_cache_ttl_seconds: int = Field(default=1800, ge=60)  # مدة بقاء الإجابات المخبأة في الكاش (30 دقيقة)
+    #  Redis & Memory   #  Cash Memory السريعة L1 
+    redis_url: str = Field(default="redis://localhost:6379/0", repr=False)  # رابط Redis 
+    memory_short_term_window: int = Field(default=14, ge=2, le=50)  # عدد الرسائل الأخيرة المحفوظة في الذاكرة القصيرة
+    memory_summary_trigger_turns: int = Field(default=14, ge=4, le=100)  # عدد الرسائل الذي يُطلق تلخيص L2 التلقائي
+    memory_ttl_seconds: int = Field(default=86400, ge=60)  # مدة بقاء ذاكرة الجلسة في Redis 24 hurs
+    semantic_cache_ttl_seconds: int = Field(default=1800, ge=60)  # م30  بقاء الإجابات المخبأة في الكاش  Minutes  
     rate_limit_requests_per_minute: int = Field(default=30, ge=1)  # سقف الطلبات في الدقيقة لحماية السيرفر والتكلفة
 
-    # --- WhatsApp Business Integration ---  # إعدادات ربط واتساب (الأرقام والتوكنات تُقرأ من .env)
+    #  WhatsApp Business Integration   #    تُقرأ من .env
     whatsapp_provider: Literal["meta", "twilio"] = "meta"  # مزود الواتساب النشط
-    whatsapp_business_number: str = ""  # رقم الواتساب المحلي (يُضبط في .env بدلاً من تثبيته بالكود)
+    whatsapp_business_number: str = ""  #  .env  رقم الواتساب 
     whatsapp_business_number_e164: str = ""  # رقم الواتساب بالصيغة الدولية E.164 (من .env)
-    whatsapp_verify_token: str = Field(default="", repr=False)  # توكن التحقق الخاص بـ Webhook ميتا
-    meta_whatsapp_access_token: str = Field(default="", repr=False)  # توكن الوصول لإرسال رسائل عبر Meta Cloud
+    whatsapp_verify_token: str = Field(default="", repr=False)  # توكن  Webhook ميتا
+    meta_whatsapp_access_token: str = Field(default="", repr=False)  # توكن  لإرسال رسائل  Meta Cloud
     meta_whatsapp_phone_number_id: str = ""  # معرف رقم الهاتف داخل لوحة Meta Developer
     meta_whatsapp_app_secret: str = Field(default="", repr=False)  # السر المستخدم للتحقق من توقيع HMAC لرسائل ميتا
-    meta_whatsapp_api_version: str = "v21.0"  # إصدار واجهة Meta Graph API
-    twilio_account_sid: str = Field(default="", repr=False)  # معرف حساب Twilio (مخفي عن اللوجات)
+    meta_whatsapp_api_version: str = "v21.0"  #  Meta Graph API
+    twilio_account_sid: str = Field(default="", repr=False)  # معرف حساب Twilio 
     twilio_auth_token: str = Field(default="", repr=False)  # مفتاح مصادقة Twilio السري
-    twilio_whatsapp_from: str = ""  # مرسل Twilio؛ يُشتق تلقائياً من E.164 إن تُرك فارغاً
+    twilio_whatsapp_from: str = ""  # مرسل Twilio   E.164 إن تُرك فارغاً
 
-    # --- Optional Langfuse ---  # إعدادات تتبع جودة الـ LLM الاختيارية
+    #  Optional Langfuse   #    LLM Quality 
     langfuse_enabled: bool = False  # تفعيل أو إيقاف إرسال بيانات التتبع إلى Langfuse
-    langfuse_public_key: str = ""  # المفتاح العام لـ Langfuse
-    langfuse_secret_key: str = Field(default="", repr=False)  # المفتاح السري لـ Langfuse
+    langfuse_public_key: str = ""  # المفتاح العام  Langfuse
+    langfuse_secret_key: str = Field(default="", repr=False)  # المفتاح السري  Langfuse
     langfuse_host: str = "https://cloud.langfuse.com"  # رابط خادم Langfuse
 
     @field_validator("log_level", mode="before")  # توحيد حالة أحرف log_level قبل التحقق من Literal
-    @classmethod  # متطلب Pydantic v2 لدوال التحقق على مستوى الحقول
+    @classmethod  # متطلب Pydantic v2 لدوال التحقق   
     def _normalize_log_level(cls, value: object) -> object:  # تحويل "info" إلى "INFO"
         return value.strip().upper() if isinstance(value, str) else value  # إبقاء غير النصي لفحص Pydantic العادي
 
     @field_validator("api_v1_prefix")  # تنظيف بادئة المسارات لمنع تكرار الشرطات مثل //api/v1//chat
-    @classmethod  # دالة صف
+    @classmethod 
     def _normalize_api_prefix(cls, value: str) -> str:  # ضمان بدء البادئة بـ / وانتهائها بدون /
         cleaned = value.rstrip("/")  # إزالة الشرطة المائلة الأخيرة
         if not cleaned:  # في حال كان الحقل فارغاً في .env
@@ -113,26 +115,26 @@ class Settings(BaseSettings):  # كلاس الإعدادات الرئيسي يق
         return cleaned if cleaned.startswith("/") else f"/{cleaned}"  # ضمان وجود / في البداية
 
     @field_validator("qdrant_url", "langfuse_host")  # التحقق من صحة بروتوكول روابط HTTP
-    @classmethod  # دالة صف
+    @classmethod  
     def _validate_http_url(cls, value: str) -> str:  # منع الروابط الناقصة وإزالة / الأخيرة
         cleaned = value.rstrip("/")  # إزالة الشرطة المائلة لتجنب أخطاء بناء المسارات
         if not cleaned.startswith(("http://", "https://")):  # اشتراط http أو https فقط
             raise ValueError(f"Expected http:// or https:// URL, got '{cleaned}'.")  # رفض الرابط الخاطئ مبكراً
-        return cleaned  # إرجاع الرابط النظيف
+        return cleaned  
 
-    @field_validator("redis_url")  # التحقق من بروتوكول Redis مع دعم rediss المشفر للإنتاج
-    @classmethod  # دالة صف
+    @field_validator("redis_url")  # التحقق من بروتوكول Redis مع دعم rediss المشفر 
+    @classmethod  
     def _validate_redis_url(cls, value: str) -> str:  # فحص البروتوكول دون طباعة الرابط لأن به باسورد محتملاً
         if not value.startswith(("redis://", "rediss://")):  # قبول الاتصال العادي أو المشفر TLS فقط
             raise ValueError("redis_url must start with redis:// or rediss://.")  # رسالة خطأ آمنة بدون تسريب
-        return value  # إرجاع الرابط الصالح
+        return value  #return value 
 
     @field_validator("database_url")  # فحص رابط قاعدة البيانات لو مُرّر يدوياً
-    @classmethod  # دالة صف
+    @classmethod 
     def _validate_database_url(cls, value: str) -> str:  # قبول الفراغ (ليُبنى لاحقاً) أو البروتوكولات المعتمدة
-        if value and not value.startswith(("postgresql+asyncpg://", "postgresql://", "sqlite+aiosqlite://")):  # السماح بـ Postgres وSQLite للاختبارات
+        if value and not value.startswith(("postgresql+asyncpg://", "postgresql://", "sqlite+aiosqlite://")):  # السماح  Postgres وSQLite للاختبارات
             raise ValueError("database_url must use postgresql+asyncpg://, postgresql://, or sqlite+aiosqlite://.")  # رسالة آمنة
-        return value  # إرجاع الرابط
+        return value  
 
     @model_validator(mode="after")  # تحقق وتكملة الحقول بعد قراءة كل المتغيرات معاً
     def _finalize_and_cross_validate(self) -> Settings:  # ضبط الاتساق بين الحقول المرتبطة
@@ -148,13 +150,13 @@ class Settings(BaseSettings):  # كلاس الإعدادات الرئيسي يق
             built_db_url = (  # تجميع رابط الاتصال غير المتزامن لـ SQLAlchemy + asyncpg
                 f"postgresql+asyncpg://{safe_user}:{safe_pass}"  # بيانات المصادقة المرمزة
                 f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"  # المضيف والمنفذ واسم القاعدة
-            )  # نهاية التجميع
+            ) 
             object.__setattr__(self, "database_url", built_db_url)  # تعديل الحقل داخل كائن frozen بأسلوب Pydantic v2
 
         if not self.twilio_whatsapp_from and self.whatsapp_business_number_e164:  # اشتقاق مرسل Twilio تلقائياً
             object.__setattr__(  # حفظ القيمة المشتقة داخل الكائن المجمد
                 self, "twilio_whatsapp_from", f"whatsapp:{self.whatsapp_business_number_e164}"  # صيغة Twilio القياسية
-            )  # نهاية الضبط
+            )  
         return self  # إرجاع نسخة الإعدادات النهائية الموثوقة
 
     @computed_field  # type: ignore[prop-decorator]  # إشراك الحقل المحسوب في model_dump/JSON مع إسكات تعارض mypy المعروف
@@ -201,4 +203,4 @@ class Settings(BaseSettings):  # كلاس الإعدادات الرئيسي يق
 @lru_cache(maxsize=1)  # نمط Singleton: قراءة .env والتحقق مرة واحدة فقط وإعادة نفس النسخة لكل الطلبات
 def get_settings() -> Settings:  # الدالة الرسمية التي تستوردها جميع ملفات المشروع
     """Return cached singleton Settings instance."""  # توثيق الدالة
-    return Settings()  # إنشاء وتخزين نسخة الإعدادات الواحدة
+    return Settings()  
