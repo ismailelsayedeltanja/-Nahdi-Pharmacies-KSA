@@ -15,7 +15,7 @@ logger = get_logger(__name__)
 async def seed_nahdi_knowledge_base(kb_path: Path) -> None:
     """Load JSON knowledge base, chunk documents, and upsert dense+sparse vectors into Qdrant."""
     configure_structured_logging("INFO")
-    raw_docs = json.loads(kb_path.read_text(encoding="utf-8"))
+    raw_docs = json.loads(await asyncio.to_thread(kb_path.read_text, encoding="utf-8"))
 
     embedding_service = HybridEmbeddingService()
     store = QdrantHybridStore(embedding_service=embedding_service)

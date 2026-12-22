@@ -1,36 +1,40 @@
-# Core API & Validation
-fastapi==0.115.6
-uvicorn[standard]==0.34.0
-pydantic==2.10.4
-pydantic-settings==2.7.0
-python-multipart==0.0.20
-httpx==0.28.1
-tenacity==9.0.0
+# --- Core API, Async Runtime & Validation ---  # طبقة بوابة FastAPI والتحقق من البيانات والتسريع الأساسي
+fastapi>=0.115.6,<1.0.0  # إطار العمل غير المتزامن لبناء نقاط نهاية RAG والواتساب والذاكرة
+uvicorn[standard]>=0.34.0,<1.0.0  # خادم ASGI الإنتاجي مع uvloop وhttptools لتسريع معالجة الطلبات على Linux
+pydantic>=2.10.4,<3.0.0  # محرك التحقق الصارم من نماذج البيانات (Schemas) المكتوب بلغة Rust
+pydantic-settings>=2.7.0,<3.0.0  # إدارة وتحميل إعدادات المشروع من ملف .env مع التحقق من الأنواع
+python-multipart>=0.0.20,<1.0.0  # معالجة رفع الملفات (PDF/DOCX/Images) ونماذج Form في FastAPI
+httpx>=0.28.1,<1.0.0  # عميل HTTP غير متزامن للاتصال بـ Meta WhatsApp Cloud وTwilio والخدمات الخارجية
+tenacity>=9.0.0,<10.0.0  # تنفيذ إعادة المحاولة الذكية (Exponential Backoff) عند تعثر استدعاءات Groq أو الشبكة
+orjson>=3.10.12,<4.0.0  # محول JSON فائق السرعة بلغة Rust لتسريع ردود FastAPI واللوجات بنسبة 5x–10x
 
-# LLM & Advanced RAG
-groq==0.15.0
-qdrant-client==1.12.2
-fastembed==0.5.0
-rank-bm25==0.2.2
-pypdf==5.1.0
-python-docx==1.1.2
+# --- LLM, Vision, Hybrid RAG & Document Parsing ---  # محرك الذكاء الاصطناعي والبحث الهجين وتحليل المستندات
+groq[aiohttp]>=1.0.0,<2.0.0  # مكتبة Groq الرسمية الأحدث مع محرك aiohttp لأداء أعلى في الطلبات المتزامنة
+qdrant-client>=1.12.2,<1.14.0  # عميل Qdrant محصور ضمن نافذة التوافق الرسمية مع سيرفر qdrant:v1.12.5 في docker-compose
+fastembed>=0.7.4,<1.0.0  # توليد Embeddings (Dense/Sparse) وReranker بـ ONNX مع حل تعارض Pillow القديم نهائياً
+rank-bm25>=0.2.2,<1.0.0  # خوارزمية البحث المعجمي BM25 لدعم البحث الهجين عن أسماء الأدوية الدقيقة والجرعات
+pymupdf>=1.25.0,<2.0.0  # محرك استخراج نصوص وجداول PDF الأسرع والأدق للنصوص العربية (بديل قوي بجانب pypdf)
+pypdf>=5.1.0,<7.0.0  # قارئ PDF الاحتياطي للحفاظ على التوافق الكامل مع الكود الحالي في chunker.py
+python-docx>=1.1.2,<2.0.0  # استخراج النصوص والجداول من مستندات Word (.docx) لفهرستها في Qdrant
+Pillow>=10.4.0,<13.0.0  # معالجة وضغط صور الأدوية إلى WebP لخدمة Vision بحدود متوافقة مع FastEmbed وStreamlit
 
-# Database & Memory
-sqlalchemy[asyncio]==2.0.36
-asyncpg==0.30.0
-alembic==1.14.0
-redis==5.2.1
+# --- Tiered Memory & Persistence (L1 Redis + L2 PostgreSQL) ---  # طبقة الذاكرة المتدرجة وقواعد البيانات
+sqlalchemy[asyncio]>=2.0.36,<3.0.0  # طبقة ORM غير متزامنة لإدارة جداول الجلسات والرسائل والملخصات في PostgreSQL
+asyncpg>=0.30.0,<1.0.0  # أسرع مشغل غير متزامن لـ PostgreSQL في بايثون لتقليل زمن الوصول (Latency)
+alembic>=1.14.0,<2.0.0  # إدارة ترقيات وتعديلات هيكل جداول PostgreSQL (Schema Migrations) بأمان
+redis[hiredis]>=5.2.1,<6.0.0  # عميل Redis للذاكرة السريعة L1 والكاش مع محلل C (hiredis) لتسريع القراءة حتى 10x
 
-# Observability & Metrics
-structlog==24.4.0
-prometheus-client==0.21.1
+# --- Observability & Metrics ---  # طبقة المراقبة والتتبع والقياسات الإنتاجية
+structlog>=24.4.0,<26.0.0  # تسجيل أحداث منظم بصيغة JSON لربطه بأنظمة المراقبة (ELK / Loki / Datadog)
+prometheus-client>=0.21.1,<1.0.0  # تصدير مقاييس الأداء (Latency, Cache Hit Rate, Requests) لـ Prometheus/Grafana
 
-# Frontend Dashboard
-streamlit==1.41.1
-requests==2.32.3
+# --- Frontend Dashboard (يمكن فصله لاحقاً إلى requirements-ui.txt لتقليص حجم حاوية API) ---  # طبقة لوحة التحكم
+streamlit>=1.41.1,<2.0.0  # واجهة لوحة التحكم التفاعلية للمحادثة وفهرسة الملفات ومراقبة الذاكرة
+requests>=2.32.3,<3.0.0  # عميل HTTP لربط واجهة Streamlit مع بوابة FastAPI عبر Connection Pool
+tqdm>=4.67.0,<5.0.0  # تنسيق شريط التقدم الإحصائي أثناء فهرسة دفعات الملفات في لوحة Streamlit
 
-# Dev, Testing & Code Quality
-pytest==8.3.4
-pytest-asyncio==0.25.0
-ruff==0.8.4
-mypy==1.14.0
+# --- Dev, Testing & Code Quality (يفضل فصله لاحقاً في pyproject.toml dev-dependencies) ---  # أدوات الجودة والاختبار
+pytest>=8.3.4,<10.0.0  # إطار تشغيل اختبارات الوحدة والتكامل (مثل اختبار اللهجات والـ Guardrails)
+pytest-asyncio>=0.25.0,<2.0.0  # إضافة لتمكين pytest من اختبار دوال FastAPI وRAG غير المتزامنة (async def)
+ruff>=0.8.4,<1.0.0  # فاحص أخطاء وثغرات SAST بلغة Rust مستخدم في بوابة check.ps1 قبل بناء Docker
+mypy>=1.14.0,<2.0.0  # الفاحص الساكن لأنواع البيانات (Static Type Checker) لكشف تعارضات الكود مبكراً

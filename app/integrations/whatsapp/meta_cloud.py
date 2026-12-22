@@ -58,7 +58,7 @@ class MetaWhatsAppCloudProvider(WhatsAppProvider):
                     response=resp.text,
                 )
                 raise WhatsAppDeliveryError(f"Meta WhatsApp API error {resp.status_code}: {resp.text}")
-            return resp.json()
+            return resp.json()  # type: ignore[no-any-return]
 
     async def mark_message_as_read(self, message_id: str) -> None:
         """Mark an incoming WhatsApp message as read."""

@@ -1,4 +1,6 @@
 """Multilingual Dense & Sparse Embedding Generator (FastEmbed + BM25 for Arabic/English)."""
+from typing import Any
+## التخزين في Qdrant
 
 import hashlib
 import math
@@ -20,8 +22,8 @@ class HybridEmbeddingService:
 
     def __init__(self) -> None:
         self._settings = get_settings()
-        self._dense_model = None
-        self._sparse_model = None
+        self._dense_model: Any = None
+        self._sparse_model: Any = None
         self._initialized = False
 
     def _lazy_load_models(self) -> None:

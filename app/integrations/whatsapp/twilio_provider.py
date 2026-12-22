@@ -43,7 +43,7 @@ class TwilioWhatsAppProvider(WhatsAppProvider):
             )
             if resp.status_code >= 400:
                 raise WhatsAppDeliveryError(f"Twilio WhatsApp error {resp.status_code}: {resp.text}")
-            return resp.json()
+            return resp.json()  # type: ignore[no-any-return]
 
     async def mark_message_as_read(self, message_id: str) -> None:
         return None

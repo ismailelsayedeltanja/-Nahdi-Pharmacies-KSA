@@ -8,52 +8,25 @@ Production-grade Retrieval-Augmented Generation (RAG) service built for Nahdi Ph
 ## System Architecture
 
 ```text
-                        +----------------------+
-                        |  WhatsApp Cloud API  | (Meta / Twilio Fallback)
-                        |  Streamlit Dashboard |
-                        +----------+-----------+
-                                   |
-                                   v
-                        +----------------------+
-                        |   FastAPI Gateway    | (Async, HMAC-SHA256, Rate Limit)
-                        +----------+-----------+
-                                   |
-                   +---------------+---------------+
-                   |                               |
-                   v                               v
-        +---------------------+         +---------------------+
-        |  Safety Guardrails  |         |   L1 Memory (Redis) |
-        | - Emergency (997/937)|         | - Sliding Window    |
-        | - Prompt Injection  |         | - Response Cache    |
-        +----------+----------+         | - Msg Idempotency   |
-                   |                    +----------+----------+
-                   v                               |
-        +---------------------+                    |
-        |   Query Rewriter    | (llama-3.1-8b)     |
-        |  & Multi-Query Gen  |                    |
-        +----------+----------+                    |
-                   |                               |
-                   v                               |
-        +---------------------+                    |
-        |   Qdrant Hybrid     |                    |
-        | Dense (E5-Large) +  |                    |
-        | Sparse (BM25) + RRF |                    |
-        +----------+----------+                    |
-                   |                               |
-                   v                               |
-        +---------------------+                    |
-        |   Cross-Encoder     | (bge-reranker-v2-m3)
-        |      Reranker       |                    |
-        +----------+----------+                    |
-                   |                               |
-                   v                               v
-        +---------------------+         +---------------------+
-        |   LLM Generation    |<------->| L2 Memory (Postgres)|
-        |  (llama-3.3-70b)    |         | - Rolling Summaries |
-        +---------------------+         | - User Profiles     |
-                                        | - Audit Logs        |
-                                        +---------------------+
-
+               Channels Layer
+    |... Streamlit UI (streamlit_app/app.py)
+    |... WhatsApp Business (Meta Cloud / Twilio - app/api/v1/whatsapp.py)
+            |
+            ▼
+[API & Gateway Layer]  (FastAPI: app/main.py - app/api/v1/*)
+   |... Security & Auth (app/core/security.py)
+   |... Observability: Logging & Metrics (app/core/logging.py, metrics.py)
+   |... Dependency Injection (app/api/dependencies.py)
+        
+          .... .................................
+            ▼                              ▼
+[Tiered Memory Layer]                  [RAG Orchestration Engine] (app/rag/pipeline.py)
+   |... L1 Cache/Short-term:            1. Guardrails (app/rag/guardrails.py) - Medical/Safety check
+   │     Redis (redis_client.py)       2. Dialect Engine (dialect_engine.py) - Saudi/Egyptian/EN
+   |... L2 Persistent Store:            3. Query Transformer (query_transformer.py) - Rewrite/Expand
+         PostgreSQL (db/models.py)     4. Hybrid Retrieval (embeddings.py + qdrant_store.py)
+         via tiered_memory_manager.py  5. Reranking (reranker.py) - Cross-Encoder
+                                       6. Generation (groq_client.py) - LLM Response
 ```
 
 ---

@@ -1,5 +1,5 @@
 """Arabic/English-aware recursive document chunker and multi-format file loader."""
-
+## Embeddings
 import csv
 import io
 import json
