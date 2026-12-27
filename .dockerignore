@@ -1,21 +1,104 @@
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.git/
-.gitignore
+# ==============================================================================
+# الصورة الكبيرة في سطر واحد:
+# ملف `.dockerignore` ده هو "مصفاة البناء الأمنية" اللي بتشتغل قبل أي
+# `docker compose build` — بيمنع إرسال الأسرار (`.env` والمفاتيح)، والبيئات
+# الافتراضية الضخمة (زي `.venv/` و`.nahdi/`)، وملفات Git والاختبارات والكاش
+# إلى سياق بناء Docker (Build Context)، فبيسرّع البناء جداً، ويمنع كسر كاش
+# الطبقات (Layer Caching)، ويحمي الصورة النهائية من تسريب أي ملف حساس بالغلط.
+#
+# ليه التعديلات دي شغل شركات وبروداكشن؟
+# 1) سد تسريب الأسرار والشهادات وقواعد البيانات المحلية:
+#    - حظر `.env` و`.env.*` بالكامل (شيلنا استثناء `!.env.example` لأنه مالوش
+#      أي لازمة داخل الصورة) وحظر `*.pem` و`*.key` و`*.crt` و`*.sqlite*` و`*.db`.
+# 2) تقليص حجم Build Context وتسريع البناء أضعاف:
+#    - استبعاد البيئات الافتراضية المحلية (`.venv/`, `venv/`, `.nahdi/`) وملفات
+#      الكاش والتغطية (`__pycache__` في كل المجلدات الفرعية عبر `**/__pycache__/`,
+#      `htmlcov/`, `.coverage`, `dist/`, `build/`) ومجلدات تخزين قواعد البيانات
+#      وكاش FastEmbed المحلي لو اتولدت بالغلط على الجهاز.
+# 3) حماية Docker Layer Cache بدون كسر ملفات قاعدة المعرفة:
+#    - استبعاد ملفات التطوير غير المطلوبة وقت التشغيل (`docker-compose*.yml`,
+#      `*.ps1`, `README.md`, `.github/`, `tests/`, `docs/`) علشان تعديل سكريبت
+#      أو توثيق ما يضطرش Docker يعيد بناء الطبقات من الأول.
+#    - ما حظرناش `*.md` بشكل عام علشان لو حطيت ملفات معرفة Markdown جوه
+#      مجلد `data/` تتنسخ وتتفهرس في Qdrant بدون مشاكل.
+#
+# إزاي الملف ده مربوط بباقي المشروع؟
+# - يشتغل تلقائياً مع `docker/Dockerfile.api` و`docker/Dockerfile.streamlit`
+#   عند تشغيل `docker compose up --build -d` مع الحفاظ على كل الملفات المطلوبة
+#   للتشغيل (`app/`, `streamlit_app/`, `data/`, `scripts/`, `requirements.txt`,
+#   `alembic.ini`, `pyproject.toml`).
+# ==============================================================================
+
+# --- الأسرار وملفات البيئة والشهادات (أعلى أولوية أمنية) ---
 .env
 .env.*
-!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+
+# --- ملفات Git وCI/CD وملاحظات المستودع ---
+.git/
+.gitignore
+.gitattributes
+.github/
+.dockerignore
 git_inist
 git_inist.md
+
+# --- البيئات الافتراضية ومخلفات وكاش بايثون (في كل المجلدات الفرعية) ---
+.venv/
+venv/
+env/
+.nahdi/
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-tests/
-docs/
+.hypothesis/
+.tox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# --- السجلات وقواعد البيانات وكاش التشغيل المحلي ---
 logs/
 *.log
+*.sqlite
+*.sqlite3
+*.db
+.cache/
+fastembed_cache/
+qdrant_storage/
+postgres_data/
+redis_data/
+
+# --- ملفات التطوير والاختبارات والتوثيق غير اللازمة داخل الحاوية ---
+tests/
+docs/
+README.md
+CHANGELOG.md
+CONTRIBUTING.md
+LICENSE
+docker-compose.yml
+docker-compose.*.yml
+compose.yml
+compose.*.yml
+*.ps1
+Makefile
+
+# --- ملفات محررات الكود ونظام التشغيل (Windows / macOS) ---
 .vscode/
 .idea/
+*.swp
+*.swo
 .DS_Store
+Thumbs.db
+Desktop.ini

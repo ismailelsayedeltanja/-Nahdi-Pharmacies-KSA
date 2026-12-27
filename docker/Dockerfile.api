@@ -1,43 +1,108 @@
-# --- Builder Stage using uv ---
-FROM python:3.11-slim AS builder
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# الصورة الكبيرة في سطر واحد:
+# ملف `docker/Dockerfile.api` ده هو "وصفة بناء حاوية خادم FastAPI + محرك الـ RAG"
+# بتاعة صيدليات النهدي بأسلوب البناء متعدد المراحل (Multi-Stage Build) — بيفصل
+# تماماً بين بيئة البناء الثقيلة (`builder` فيها `build-essential` و`uv`) وبين
+# صورة التشغيل النهائية الخفيفة (`runtime`) علشان الحاوية تطلع صغيرة الحجم، سريعة
+# الإقلاع، ومحصّنة أمنياً للإنتاج.
+#
+# ليه التعديلات دي شغل شركات وبروداكشن؟
+# 1) تثبيت نسخة نظام التشغيل (`python:3.11-slim-bookworm`):
+#    بدل `python:3.11-slim` العائمة اللي ممكن تتحدث فجأة لإصدار Debian جديد يكسر
+#    مكتبات `onnxruntime` أو `asyncpg`، بنثبتها على `bookworm` لاستقرار البناء 100%.
+# 2) تحصين صلاحيات الملفات والمستخدم (Immutable Code + Non-Root Shell-less User):
+#    - في الكود القديم كان الكود والـ `.venv` مملوكين لمستخدم التشغيل `nahdi`؛ يعني
+#      لو حصلت ثغرة تنفيذ كود يقدر المهاجم يعدّل ملفات البايثون! دلوقتي الكود
+#      والبيئة الافتراضية مملوكين لـ `root` للقراءة والتنفيذ فقط، والمستخدم `nahdi`
+#      ممنوع من الـ Login Shell (`/usr/sbin/nologin`) وله صلاحية كتابة على مجلد
+#      الكاش فقط (`/home/nahdi/.cache`).
+# 3) استقرار مكتبات FastEmbed وHTTPS وتقليل مخاطر الـ Runtime:
+#    - إضافة `libgomp1` (الضرورية لـ ONNX/FastEmbed على صور slim) و`ca-certificates`
+#      لضمان نجاح اتصالات HTTPS مع Groq وMeta وTwilio وHuggingFace بدون أعطال.
+#    - تفعيل `PYTHONFAULTHANDLER=1` لطباعة أثر واضح لو حصل أي Segfault في C/ONNX،
+#      وتوجيه كاش FastEmbed وHuggingFace صراحةً إلى `/home/nahdi/.cache`.
+# 4) إغلاق نظيف وتأمين ترويسات الوكيل العكسي وفحص الحياة:
+#    - تبديل `--forwarded-allow-ips=*` المفتوحة للكل بنطاقات الشبكات الخاصة فقط
+#      (`127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`) لمنع تزوير
+#      `X-Forwarded-For`، وإضافة `--timeout-graceful-shutdown 12` و`STOPSIGNAL SIGTERM`.
+#    - تبديل `localhost` إلى `127.0.0.1` في `HEALTHCHECK` مع `curl -fsS` لتفادي
+#      مشاكل IPv6 (`::1`) داخل الحاويات.
+#
+# إزاي الملف ده مربوط بباقي المشروع؟
+# 1) `docker-compose.yml`: بيبني منه خدمة `api` ويربط مجلد `/home/nahdi/.cache/fastembed`
+#    بـ Volume دائم `fastembed_cache`.
+# 2) `app/main.py`: بيشغّل `uvicorn app.main:app` ويفحص `/api/v1/health/live`.
+# ==============================================================================
+
+# --- المرحلة 1: مرحلة البناء وتثبيت الاعتماديات بسرعة عبر uv ---
+FROM python:3.11-slim-bookworm AS builder
+
 COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /uvx /bin/
 
 WORKDIR /app
-ENV UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy
 
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    DEBIAN_FRONTEND=noninteractive
+
+# تثبيت أدوات ترجمة C المطلوبة لبعض حزم بايثون في مرحلة البناء فقط (لن تنتقل للصورة النهائية)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 
+# نسخ requirements.txt أولاً للاستفادة القصوى من Docker Layer Caching
 COPY requirements.txt .
-RUN uv venv /app/.venv && \
-    uv pip install --python /app/.venv/bin/python --no-cache -r requirements.txt
 
-# --- Runtime Stage ---
-FROM python:3.11-slim AS runtime
+# إنشاء بيئة افتراضية معزولة وتثبيت كل الحزم وتجميع ملفات .pyc لتسريع إقلاع الـ API
+RUN uv venv /app/.venv \
+    && uv pip install --python /app/.venv/bin/python --no-cache -r requirements.txt
+
+# --- المرحلة 2: صورة التشغيل النهائية الخفيفة والمحصّنة (Runtime Stage) ---
+FROM python:3.11-slim-bookworm AS runtime
+
+LABEL org.opencontainers.image.title="Nahdi Pharmacy Advanced RAG API" \
+      org.opencontainers.image.description="FastAPI + Hybrid Qdrant + Groq RAG Backend for Nahdi Pharmacies KSA" \
+      org.opencontainers.image.version="1.0.0"
 
 WORKDIR /app
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PYTHONFAULTHANDLER=1 \
+    PIP_NO_CACHE_DIR=1 \
     PYTHONPATH=/app \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    XDG_CACHE_HOME=/home/nahdi/.cache \
+    FASTEMBED_CACHE_PATH=/home/nahdi/.cache/fastembed \
+    HF_HOME=/home/nahdi/.cache/huggingface \
+    DEBIAN_FRONTEND=noninteractive
 
-RUN groupadd --gid 1001 nahdi && useradd --uid 1001 --gid nahdi --shell /bin/bash --create-home nahdi \
-    && apt-get update && apt-get install -y --no-install-recommends curl \
+# إنشاء مستخدم غير جذري بدون Shell + تثبيت الحد الأدنى المطلوب فقط للتشغيل (curl وca-certificates وlibgomp1 لـ ONNX)
+RUN groupadd --gid 1001 nahdi \
+    && useradd --uid 1001 --gid nahdi --shell /usr/sbin/nologin --create-home nahdi \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /home/nahdi/.cache/fastembed \
+    && mkdir -p /home/nahdi/.cache/fastembed /home/nahdi/.cache/huggingface \
     && chown -R nahdi:nahdi /home/nahdi/.cache
 
-COPY --from=builder --chown=nahdi:nahdi /app/.venv /app/.venv
-COPY --chown=nahdi:nahdi app/ ./app/
-COPY --chown=nahdi:nahdi data/ ./data/
-COPY --chown=nahdi:nahdi scripts/ ./scripts/
-COPY --chown=nahdi:nahdi alembic.ini pyproject.toml ./
+# نسخ البيئة الافتراضية وكود التطبيق بملكية root (قراءة وتنفيذ فقط لمستخدم nahdi لمنع العبث بالكود وقت التشغيل)
+COPY --from=builder /app/.venv /app/.venv
+COPY app/ ./app/
+COPY data/ ./data/
+COPY scripts/ ./scripts/
+COPY alembic.ini pyproject.toml ./
+
+RUN chmod -R a+rX /app
 
 USER nahdi
 EXPOSE 8000
+STOPSIGNAL SIGTERM
 
+# فحص حياة السيرفر عبر 127.0.0.1 لتفادي بطء/خطأ IPv6 ::1 مع فترة سماح 90 ثانية للإقلاع الأولي
 HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
-    CMD curl -f http://localhost:8000/api/v1/health/live || exit 1
+    CMD curl -fsS http://127.0.0.1:8000/api/v1/health/live > /dev/null || exit 1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=*"]
+# تشغيل Uvicorn مع تقييد ترويسات الوكيل العكسي بالشبكات الخاصة فقط ومهلة إغلاق نظيف 12 ثانية
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16", "--timeout-graceful-shutdown", "12"]

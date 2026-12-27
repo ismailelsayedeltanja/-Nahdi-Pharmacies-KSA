@@ -163,7 +163,7 @@ def verify_twilio_webhook_signature(  # التحقق التشفيري الموح
 
     provided = (signature_header or "").strip()  # تنظيف قيمة الهيدر القادم من الطلب
     if not provided or not url:  # رفض فوري لو الهيدر أو الرابط فاضي
-        return False  # توقيع غير صالح
+        return False  # توقيع غير صالح-
 
     signing_base = url + "".join(f"{key}{form_params[key]}" for key in sorted(form_params.keys()))  # دمج الرابط ثم الحقول مرتبة أبجدياً كما تشترط Twilio
     digest = hmac.new(  # حساب توقيع HMAC-SHA1 المشفر باستخدام TWILIO_AUTH_TOKEN

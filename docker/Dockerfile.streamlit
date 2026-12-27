@@ -1,23 +1,98 @@
-# Production Dockerfile for Nahdi Streamlit Dashboard
-FROM python:3.11-slim
+# syntax=docker/dockerfile:1
+# ==============================================================================
+# الصورة الكبيرة في سطر واحد:
+# ملف `docker/Dockerfile.streamlit` ده هو "وصفة بناء حاوية واجهة الويب
+# التفاعلية (Streamlit)" بتاعة صيدليات النهدي — متصمم بنفس أسلوب البناء متعدد
+# المراحل (Multi-Stage + uv) المعتمد في `Dockerfile.api` علشان يشترك معاه في
+# نفس الصور الأساسية المخزّنة (`python:3.11-slim-bookworm` و`uv:0.6`)، ويطلع
+# حاوية خفيفة وسريعة ومعزولة ومحصّنة تماماً للإنتاج.
+#
+# ليه التعديلات دي شغل شركات وبروداكشن؟
+# 1) إصلاح عطل مؤكد في مرفقات PDF داخل الشات:
+#    الكود القديم كان بيثبّت `streamlit` و`requests` بس، مع إن زر (+) في
+#    `streamlit_app/app.py` بيقرأ مرفقات الـ PDF السريعة عبر `pypdf`! دلوقتي
+#    ضفنا `pypdf` (مكتبة بايثون صافية وخفيفة بدون أي C Compiler) فالمرفقات
+#    السريعة هتشتغل فوراً جوه Docker بدون أخطاء `ImportError`.
+# 2) حماية رام الحاوية (1G) وأمان واجهة Streamlit:
+#    - السقف الافتراضي للرفع في Streamlit هو 200MB (خطر OOM Kill على حاوية
+#      رام 1G)! قيّدناه بـ `--server.maxUploadSize=25` ليغطي سقف ملفات
+#      الـ 20MB بأمان ويمنع إغراق الذاكرة.
+#    - تعطيل تتبع الاستخدام (`--browser.gatherUsageStats=false`)، تعطيل مراقب
+#      الملفات المستهلك للـ CPU (`--server.fileWatcherType=none`)، وإخفاء
+#      تتبعات الأخطاء التقنية عن المتصفح (`--client.showErrorDetails=false`).
+# 3) تحصين الصلاحيات وتثبيت النظام (Immutable Code + Shell-less Non-Root):
+#    - تثبيت نظام التشغيل على `python:3.11-slim-bookworm` وإضافة `ca-certificates`
+#      لضمان عمل اتصالات HTTPS عند الربط بـ API خارجي.
+#    - إبقاء الكود و`.venv` مملوكين لـ `root` للقراءة والتنفيذ فقط (`chmod a+rX`)،
+#      ومنع الـ Login Shell عن مستخدم `nahdi` (`/usr/sbin/nologin`) مع منحه
+#      صلاحية كتابة لمجلد `/home/nahdi/.streamlit` فقط.
+# 4) توحيد فحص الحياة والإغلاق النظيف مع `docker-compose.yml`:
+#    - فحص `http://127.0.0.1:8501/_stcore/health` بـ `curl -fsS` بدل `localhost`
+#      لتفادي مشاكل IPv6 (`::1`)، وضبط `--start-period=30s` و`STOPSIGNAL SIGTERM`.
+#
+# إزاي الملف ده مربوط بباقي المشروع؟
+# 1) `docker-compose.yml`: بيبني منه خدمة `streamlit` ويمرّرلها
+#    `STREAMLIT_API_BASE_URL=http://api:8000` و`ADMIN_API_KEY`.
+# 2) `streamlit_app/app.py`: الواجهة التي يشغّلها الأمر الرئيسي على المنفذ 8501.
+# ==============================================================================
+
+# --- المرحلة 1: بناء بيئة بايثون المعزولة وتثبيت الحزم بسرعة عبر uv ---
+FROM python:3.11-slim-bookworm AS builder
+
+COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /uvx /bin/
 
 WORKDIR /app
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
+# تثبيت حزم الواجهة فقط + pypdf الخفيفة لتشغيل مرفقات PDF السريعة داخل الشات بدون أخطاء استيراد
+RUN uv venv /app/.venv \
+    && uv pip install --python /app/.venv/bin/python --no-cache \
+       streamlit==1.41.1 \
+       requests==2.32.3 \
+       "pypdf>=5.1.0,<6.0.0"
+
+# --- المرحلة 2: صورة التشغيل النهائية الخفيفة والمحصّنة (Runtime Stage) ---
+FROM python:3.11-slim-bookworm AS runtime
+
+LABEL org.opencontainers.image.title="Nahdi Pharmacy Advanced RAG UI" \
+      org.opencontainers.image.description="Bilingual Arabic/English Streamlit Interface for Nahdi Pharmacies AI Assistant" \
+      org.opencontainers.image.version="1.0.0"
+
+WORKDIR /app
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PYTHONFAULTHANDLER=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PATH="/app/.venv/bin:$PATH" \
+    HOME=/home/nahdi \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
+    DEBIAN_FRONTEND=noninteractive
 
-RUN groupadd --gid 1001 nahdi && useradd --uid 1001 --gid nahdi --create-home nahdi \
-    && apt-get update && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+# إنشاء مستخدم غير جذري بدون Shell + تثبيت curl وca-certificates فقط + تهيئة مجلد إعدادات Streamlit
+RUN groupadd --gid 1001 nahdi \
+    && useradd --uid 1001 --gid nahdi --shell /usr/sbin/nologin --create-home nahdi \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /home/nahdi/.streamlit \
+    && chown -R nahdi:nahdi /home/nahdi/.streamlit
 
-RUN pip install --no-cache-dir streamlit==1.41.1 requests==2.32.3
-
+# نسخ البيئة الافتراضية وكود الواجهة بملكية root (قراءة وتنفيذ فقط لمستخدم nahdi لمنع تعديل الكود وقت التشغيل)
+COPY --from=builder /app/.venv /app/.venv
 COPY streamlit_app/ ./streamlit_app/
-RUN chown -R nahdi:nahdi /app
+
+RUN chmod -R a+rX /app
+
 USER nahdi
-
 EXPOSE 8501
+STOPSIGNAL SIGTERM
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:8501/_stcore/health || exit 1
+# فحص جاهزية Streamlit الرسمي عبر 127.0.0.1 لتفادي بطء/خطأ IPv6 ::1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8501/_stcore/health > /dev/null || exit 1
 
-CMD ["streamlit", "run", "streamlit_app/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
+# تشغيل الواجهة بإعدادات إنتاج صارمة: سقف رفع 25MB، إخفاء تتبعات الأخطاء، وتعطيل مراقبة الملفات والتتبع
+CMD ["streamlit", "run", "streamlit_app/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true", "--server.maxUploadSize=25", "--server.fileWatcherType=none", "--server.enableXsrfProtection=true", "--browser.gatherUsageStats=false", "--client.showErrorDetails=false"]

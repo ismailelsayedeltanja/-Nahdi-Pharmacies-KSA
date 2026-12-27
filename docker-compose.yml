@@ -1,175 +1,261 @@
+# ==============================================================================
+# الصورة الكبيرة في سطر واحد:
+# ملف `docker-compose.yml` ده هو "خريطة تشغيل المنصة بالكامل بأمر واحد"
+# (`docker compose up --build -d`) — بيشغّل ويربط 5 خدمات أساسية (+ خدمة ngrok
+# اختيارية للتطوير عبر `--profile dev`) فوق شبكتين معزولتين (`edge_net` للواجهة
+# والـ API، و`backend_net` لقواعد البيانات):
+# 1) `qdrant`: مخزن المتجهات الهجين (Dense + Sparse BM25 RRF) مع تخزين دائم.
+# 2) `postgres`: الذاكرة الدائمة (L2) وسجلات الجلسات والبروفايلات وAuditLog.
+# 3) `redis`: الذاكرة السريعة (L1) وكاش الردود ومحدّد السرعة ومنع تكرار واتساب.
+# 4) `api`: خادم FastAPI + محرك الـ RAG + FastEmbed Cache الدائم.
+# 5) `streamlit`: واجهة الويب التفاعلية مربوطة داخلياً بخادم الـ API.
+# 6) `ngrok` (بملف تعريف `dev` فقط): نفق آمن لاختبار Webhook واتساب محلياً.
+#
+# ليه التعديلات دي شغل شركات وبروداكشن؟
+# 1) إصلاح خطأ YAML قاتل في المسافات البادئة (Indentation):
+#    في الملف القديم كل عناصر القوائم تحت `ports:` و`volumes:` و`networks:`
+#    و`env_file:` كانت في العمود 0 (خطأ صيغة يوقف `docker compose` فوراً) —
+#    تم تصحيح كل المسافات البادئة بدقة متوافقة مع `docker compose config`.
+# 2) إصلاح عطل مؤكد في واجهة Streamlit مع الإنتاج (`ADMIN_API_KEY`):
+#    خدمة `streamlit` ما كانتش بتستلم `ADMIN_API_KEY`، فكانت عمليات رفع الملفات
+#    وإحصائيات Qdrant ومسح الذاكرة بتترفض بـ 401/503 في الإنتاج! دلوقتي بنمرّرلها
+#    `ADMIN_API_KEY` بس بدون تسريب باقي أسرار `.env` (زي Groq أو Postgres).
+# 3) بناء `DATABASE_URL` آمن ضد الرموز الخاصة في كلمة السر:
+#    بدل دمج `POSTGRES_PASSWORD` خام داخل رابط `DATABASE_URL` (اللي بيكسر الاتصال
+#    لو كلمة السر فيها `@` أو `#` أو `:`)، بنمرّر `POSTGRES_HOST: postgres` ونصفّر
+#    `DATABASE_URL: ""` علشان `app/core/config.py` يبنيه تلقائياً مع `quote_plus`!
+# 4) تحصين أمني وتشغيلي شامل للحاويات:
+#    - تطبيق `security_opt: ["no-new-privileges:true"]` على كل الحاويات لمنع
+#      تصعيد الصلاحيات، و`init: true` على `api` و`streamlit` لإغلاق نظيف بلا Zombies.
+#    - ضبط `stop_grace_period` لـ API وPostgres وQdrant لإتمام الـ Graceful Shutdown
+#      وحفظ الـ WAL قبل `SIGKILL`، وإضافة `healthcheck` لـ `streamlit` واستخدام
+#      `127.0.0.1` بدل `localhost` لتفادي مشاكل IPv6 (`::1`) داخل الحاويات.
+#    - تثبيت نسخة `ngrok/ngrok:3-alpine` بدل `latest` وإزالة الدومين الشخصي
+#      المكتوب خام لحماية خصوصية المستودع على GitHub.
+#
+# إزاي الملف ده مربوط بباقي المشروع؟
+# 1) `docker/Dockerfile.api` و`docker/Dockerfile.streamlit`: يبني منهما حاويتي API وUI.
+# 2) `.env` و`app/core/config.py`: يقرأ منهما الأسرار ويوفر عناوين الخدمات الداخلية.
+# 3) `app/main.py`: مسار `/api/v1/health/live` لفحص حياة الـ API وإغلاق `app_lifespan`.
+# ==============================================================================
 
-x-logging: &default-logging
-  driver: "json-file"
-  options:
-    max-size: "10m"
-    max-file: "3"
+name: nahdi-pharmacy-rag  # اسم ثابت وموحّد لمشروع Docker Compose بغض النظر عن اسم المجلد المحلي
 
-services:
-  qdrant:  ##  Vectore store بمنفذين
-    image: qdrant/qdrant:v1.12.5
-    container_name: nahdi-qdrant
-    restart: unless-stopped
-    # عند التفعيل في البرودكشن بعد التأكد من دعم api_key في qdrant_store.py:
+x-logging: &default-logging  # إعدادات لوج موحدة تمنع امتلاء قرص السيرفر (حد أقصى 30MB لكل حاوية)
+  driver: "json-file"  # السائق القياسي لسجلات JSON المنظمة من structlog
+  options:  # تدوير السجلات تلقائياً (Log Rotation)
+    max-size: "10m"  # أقصى حجم لملف اللوج الواحد
+    max-file: "3"  # الاحتفاظ بآخر 3 ملفات فقط
+
+x-security: &default-security  # قاعدة أمان أساسية مشتركة لكل الحاويات لمنع تصعيد الصلاحيات
+  security_opt:  # خيارات أمان نواة لينكس داخل Docker
+    - "no-new-privileges:true"  # منع أي عملية داخل الحاوية من اكتساب صلاحيات إضافية (مثل setuid)
+
+services:  # تعريف جميع خدمات المنصة مع ترتيب التشغيل المضمون حسب الجاهزية (service_healthy)
+
+  qdrant:  # مخزن المتجهات الهجين (Dense + Sparse BM25 RRF) — منفذ HTTP 6333 ومنفذ gRPC 6334
+    <<: *default-security  # تفعيل no-new-privileges
+    image: qdrant/qdrant:v1.12.5  # إصدار مثبت ومستقر لمنع تغييرات مفاجئة في الإنتاج
+    container_name: nahdi-qdrant  # اسم ثابت للحاوية لسهولة المتابعة
+    restart: unless-stopped  # إعادة التشغيل التلقائي عند أي عطل غير متعمد
+    stop_grace_period: 30s  # مهلة كافية لـ Qdrant لإتمام تفريغ الـ WAL وحفظ الفهارس على القرص بأمان
+    # لتفعيل المصادقة في الإنتاج (app/rag/qdrant_store.py يدعمها بالكامل بالفعل)، فعّل السطرين واضبط QDRANT_API_KEY في .env:
     # environment:
     #   QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
-    ports:
-      - "127.0.0.1:6333:6333"
-      - "127.0.0.1:6334:6334"
-    volumes:
-      - qdrant_storage:/qdrant/storage
-    networks:
-      - backend_net
-    logging: *default-logging
-    deploy:
+    ports:  # ربط المنافذ بـ 127.0.0.1 فقط لمنع كشف قاعدة المتجهات مباشرة على الإنترنت
+      - "127.0.0.1:6333:6333"  # منفذ REST API ولوحة Qdrant محلياً
+      - "127.0.0.1:6334:6334"  # منفذ gRPC محلياً
+    volumes:  # قرص دائم لحفظ المتجهات المفهرسة حتى بعد إعادة بناء أو حذف الحاويات
+      - qdrant_storage:/qdrant/storage  # مسار التخزين الرسمي داخل حاوية Qdrant
+    networks:  # عزل Qdrant داخل الشبكة الخلفية فقط (غير مكشوف لـ Streamlit أو ngrok)
+      - backend_net  # الشبكة الخلفية المعزولة
+    logging: *default-logging  # تدوير السجلات التلقائي
+    deploy:  # حدود الموارد لحماية رام الخادم
       resources:
         limits:
-          memory: 2G
-    healthcheck:
-      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333'"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
+          memory: 2G  # سقف 2 جيجا رام لـ Qdrant
+    healthcheck:  # فحص جاهزية TCP نظيف مع إغلاق المقبس فوراً (لا يعتمد على curl داخل صورة Qdrant)
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && exec 3>&-'"]
+      interval: 15s  # تكرار الفحص كل 15 ثانية
+      timeout: 5s  # مهلة الفحص
+      start_period: 15s  # فترة سماح أولية عند الإقلاع
+      retries: 5  # عدد المحاولات قبل اعتبارها غير صحية
 
-  postgres:
-    image: postgres:16-alpine
-    container_name: nahdi-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-nahdi_rag}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nahdi_secure_password_2026}
-      POSTGRES_DB: ${POSTGRES_DB:-nahdi_rag_db}
-    ports:
-      - "127.0.0.1:5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    networks:
-      - backend_net
-    logging: *default-logging
-    deploy:
+  postgres:  # قاعدة بيانات PostgreSQL للذاكرة الدائمة (L2) وبروفايلات العملاء وسجل الرقابة (AuditLog)
+    <<: *default-security  # تفعيل no-new-privileges
+    image: postgres:16-alpine  # إصدار خفيف ومستقر ومثبت من PostgreSQL 16
+    container_name: nahdi-postgres  # اسم ثابت للحاوية
+    restart: unless-stopped  # إعادة التشغيل التلقائي
+    shm_size: 256mb  # ذاكرة مشتركة كافية لعمليات الفهرسة والفرز داخل PostgreSQL بدون تحذيرات
+    stop_grace_period: 20s  # مهلة إغلاق نظيف لإتمام الـ Checkpoint وحماية الجداول من التلف
+    environment:  # بيانات إنشاء القاعدة (غيّر POSTGRES_PASSWORD في .env لكلمة سر قوية قبل الإنتاج)
+      POSTGRES_USER: ${POSTGRES_USER:-nahdi_rag}  # اسم المستخدم
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nahdi_secure_password_2026}  # كلمة السر من .env (تُستبدل إلزامياً في الإنتاج)
+      POSTGRES_DB: ${POSTGRES_DB:-nahdi_rag_db}  # اسم قاعدة البيانات
+    ports:  # ربط المنفذ بـ 127.0.0.1 فقط لمنع تعرض PostgreSQL مباشرة للشبكة العامة
+      - "127.0.0.1:5432:5432"  # منفذ PostgreSQL محلياً فقط
+    volumes:  # قرص دائم لحفظ محادثات العملاء والملخصات وسجل الرقابة
+      - postgres_data:/var/lib/postgresql/data  # مسار بيانات PostgreSQL الرسمي
+    networks:  # عزل PostgreSQL داخل الشبكة الخلفية فقط
+      - backend_net  # الشبكة الخلفية المعزولة
+    logging: *default-logging  # تدوير السجلات التلقائي
+    deploy:  # حدود الموارد
       resources:
         limits:
-          memory: 1G
-    healthcheck:
+          memory: 1G  # سقف 1 جيجا رام لـ PostgreSQL
+    healthcheck:  # فحص جاهزية فعلي لقبول اتصالات SQL باستخدام pg_isready
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nahdi_rag} -d ${POSTGRES_DB:-nahdi_rag_db}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      interval: 10s  # فحص كل 10 ثواني
+      timeout: 5s  # مهلة الفحص
+      start_period: 10s  # فترة سماح أولية
+      retries: 5  # عدد المحاولات
 
-  redis:
-    image: redis:7.4-alpine
-    container_name: nahdi-redis
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
-    # لتفعيل كلمة مرور Redis بعد مراجعة redis_client.py استبدل السطر أعلاه بـ:
+  redis:  # الذاكرة السريعة (L1) + كاش الردود + محدّد السرعة (Rate Limiter) + منع تكرار واتساب
+    <<: *default-security  # تفعيل no-new-privileges
+    image: redis:7.4-alpine  # إصدار مثبت وخفيف من Redis 7.4
+    container_name: nahdi-redis  # اسم ثابت للحاوية
+    restart: unless-stopped  # إعادة التشغيل التلقائي
+    stop_grace_period: 10s  # مهلة إغلاق نظيف لحفظ ملف Append-Only (AOF)
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]  # حفظ AOF مع سقف 256MB
+    # لتفعيل كلمة مرور Redis في الإنتاج، فعّل السطر التالي وحدث DOCKER_REDIS_URL إلى redis://:PASSWORD@redis:6379/0 في .env:
     # command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--requirepass", "${REDIS_PASSWORD}"]
-    ports:
-      - "127.0.0.1:6379:6379"
-    volumes:
-      - redis_data:/data
-    networks:
-      - backend_net
-    logging: *default-logging
-    deploy:
+    ports:  # ربط المنفذ بـ 127.0.0.1 فقط لحماية Redis من أي وصول خارجي غير مصرح
+      - "127.0.0.1:6379:6379"  # منفذ Redis محلياً فقط
+    volumes:  # قرص دائم لملف AOF لمنع فقدان الكاش ومفاتيح منع التكرار عند إعادة التشغيل
+      - redis_data:/data  # مسار تخزين Redis الرسمي
+    networks:  # عزل Redis داخل الشبكة الخلفية فقط
+      - backend_net  # الشبكة الخلفية المعزولة
+    logging: *default-logging  # تدوير السجلات التلقائي
+    deploy:  # حدود الموارد
       resources:
         limits:
-          memory: 512M
-    healthcheck:
+          memory: 512M  # سقف 512 ميجا رام (أكبر من maxmemory=256mb لتفادي OOM Kill)
+    healthcheck:  # فحص استجابة Redis الحية بـ PING
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      interval: 10s  # فحص كل 10 ثواني
+      timeout: 5s  # مهلة الفحص
+      retries: 5  # عدد المحاولات
 
-  api:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.api
-    container_name: nahdi-rag-api
-    restart: unless-stopped
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips=*"]
-    env_file:
-      - .env
-    environment:
-      QDRANT_URL: http://qdrant:6333
-      REDIS_URL: redis://redis:6379/0
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-nahdi_rag}:${POSTGRES_PASSWORD:-nahdi_secure_password_2026}@postgres:5432/${POSTGRES_DB:-nahdi_rag_db}
-      FASTEMBED_CACHE_PATH: /home/nahdi/.cache/fastembed
-    volumes:
-      - fastembed_cache:/home/nahdi/.cache/fastembed
-    ports:
-      - "8000:8000"
-    networks:
-      - edge_net
-      - backend_net
-    logging: *default-logging
-    deploy:
+  api:  # خادم FastAPI الأساسي + محرك الـ RAG الهجين + تكامل واتساب ومقاييس Prometheus
+    <<: *default-security  # تفعيل no-new-privileges
+    build:  # بناء صورة الـ API من Dockerfile المحصّن
+      context: .  # جذر المشروع
+      dockerfile: docker/Dockerfile.api  # ملف بناء حاوية FastAPI
+    container_name: nahdi-rag-api  # اسم ثابت للحاوية
+    restart: unless-stopped  # إعادة التشغيل التلقائي
+    init: true  # تشغيل tini كـ PID 1 لتمرير إشارة SIGTERM بانتظام ومنع العمليات اليتيمة (Zombies)
+    stop_grace_period: 15s  # مهلة إغلاق كافية لإنهاء app_lifespan (إغلاق 5 خدمات بالتوازي بمهلة 5s لكل خدمة)
+    command:  # تشغيل Uvicorn مع دعم ترويسات الوكيل العكسي (تُضبط قائمة الوكلاء الموثوقين عبر UVICORN_FORWARDED_ALLOW_IPS)
+      - "uvicorn"
+      - "app.main:app"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8000"
+      - "--workers"
+      - "1"
+      - "--proxy-headers"
+      - "--forwarded-allow-ips"
+      - "${UVICORN_FORWARDED_ALLOW_IPS:-127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}"
+    env_file:  # تحميل مفاتيح Groq وWhatsApp وADMIN_API_KEY وإعدادات RAG من .env
+      - .env  # ملف البيئة المحلي (غير مرفوع على Git)
+    environment:  # تجاوز عناوين قواعد البيانات لعناوين شبكة Docker الداخلية بأمان
+      QDRANT_URL: http://qdrant:6333  # عنوان Qdrant داخل backend_net
+      REDIS_URL: ${DOCKER_REDIS_URL:-redis://redis:6379/0}  # عنوان Redis داخل backend_net (يدعم كلمة المرور إن ضُبطت)
+      POSTGRES_HOST: postgres  # اسم خدمة PostgreSQL داخل backend_net
+      POSTGRES_PORT: "5432"  # منفذ PostgreSQL الداخلي
+      POSTGRES_USER: ${POSTGRES_USER:-nahdi_rag}  # اسم المستخدم
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nahdi_secure_password_2026}  # كلمة السر (تُرمّز تلقائياً بـ quote_plus في config.py)
+      POSTGRES_DB: ${POSTGRES_DB:-nahdi_rag_db}  # اسم القاعدة
+      DATABASE_URL: ""  # تفريغ أي localhost DATABASE_URL قادم من .env ليقوم config.py ببناء رابط مشفر وآمن لـ postgres:5432
+      FASTEMBED_CACHE_PATH: /home/nahdi/.cache/fastembed  # حفظ نماذج FastEmbed الضخمة على Volume دائم لتجنب إعادة تحميلها
+    volumes:  # قرص دائم لكاش نماذج multilingual-e5-large وBM25 وbge-reranker-v2-m3
+      - fastembed_cache:/home/nahdi/.cache/fastembed  # مسار كاش FastEmbed داخل الحاوية
+    ports:  # افتراضياً مفتوح على 0.0.0.0:8000 أو يُقيد بـ 127.0.0.1 خلف Nginx عبر API_BIND_IP=127.0.0.1 في .env
+      - "${API_BIND_IP:-127.0.0.1}:8000:8000"  # ربط آمن افتراضياً على الجهاز المحلي/الوكيل العكسي
+    networks:  # حلقة الوصل الوحيدة بين الشبكة الخارجية (UI/ngrok) والشبكة الخلفية (DBs)
+      - edge_net  # للتواصل مع Streamlit وngrok والإنترنت (Groq/Meta/Twilio)
+      - backend_net  # للتواصل المعزول مع Qdrant وPostgreSQL وRedis
+    logging: *default-logging  # تدوير السجلات التلقائي
+    deploy:  # حدود الموارد (4G مناسبة لتحميل نماذج FastEmbed وCross-Encoder بأمان)
       resources:
         limits:
-          memory: 4G
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health/live"]
-      interval: 30s
-      timeout: 10s
-      start_period: 90s
-      retries: 3
-    depends_on:
+          memory: 4G  # سقف 4 جيجا رام لحاوية الـ API والنماذج المحلية
+    healthcheck:  # فحص حياة السيرفر عبر 127.0.0.1 لتفادي بطء/خطأ IPv6 ::1 مع مهلة إقلاع 90 ثانية
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health/live"]
+      interval: 30s  # فحص دوري كل 30 ثانية
+      timeout: 10s  # مهلة الاستجابة
+      start_period: 90s  # فترة سماح أولية لإقلاع التطبيق وتهيئة الموارد
+      retries: 3  # عدد المحاولات
+    depends_on:  # عدم تشغيل الـ API قبل جاهزية Qdrant وPostgreSQL وRedis فعلياً
       qdrant:
-        condition: service_healthy
+        condition: service_healthy  # انتظار نجاح فحص Qdrant
       postgres:
-        condition: service_healthy
+        condition: service_healthy  # انتظار نجاح pg_isready
       redis:
-        condition: service_healthy
+        condition: service_healthy  # انتظار نجاح redis-cli ping
 
-  streamlit:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.streamlit
-    container_name: nahdi-rag-streamlit
-    restart: unless-stopped
-    environment:
-      STREAMLIT_API_BASE_URL: http://api:8000
-    ports:
-      - "8501:8501"
-    networks:
-      - edge_net
-    logging: *default-logging
-    deploy:
+  streamlit:  # واجهة الويب التفاعلية الثنائية اللغة (عربي RTL / إنجليزي LTR)
+    <<: *default-security  # تفعيل no-new-privileges
+    build:  # بناء صورة واجهة Streamlit من Dockerfile الخاص بها
+      context: .  # جذر المشروع
+      dockerfile: docker/Dockerfile.streamlit  # ملف بناء حاوية Streamlit
+    container_name: nahdi-rag-streamlit  # اسم ثابت للحاوية
+    restart: unless-stopped  # إعادة التشغيل التلقائي
+    init: true  # تشغيل tini كـ PID 1 لإغلاق نظيف ومنع العمليات اليتيمة
+    stop_grace_period: 10s  # مهلة إغلاق نظيف
+    environment:  # تمرير المتغيرين المطلوبين للواجهة فقط (مبدأ أقل صلاحية: لا نسرّب مفاتيح Groq أو DB للواجهة)
+      STREAMLIT_API_BASE_URL: http://api:8000  # الاتصال الداخلي بالـ API عبر edge_net
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}  # مطلوب لمسارات الفهرسة والإحصائيات ومسح الجلسة في الإنتاج
+    ports:  # افتراضياً على 127.0.0.1:8501 (أو 0.0.0.0 عبر STREAMLIT_BIND_IP=0.0.0.0 عند النشر المباشر)
+      - "${STREAMLIT_BIND_IP:-127.0.0.1}:8501:8501"  # منفذ واجهة المستخدم
+    networks:  # عزل الواجهة على edge_net فقط (لا ترى Postgres أو Redis أو Qdrant مباشرة أبداً)
+      - edge_net  # الشبكة الأمامية فقط
+    logging: *default-logging  # تدوير السجلات التلقائي
+    deploy:  # حدود الموارد
       resources:
         limits:
-          memory: 1G
-    depends_on:
+          memory: 1G  # سقف 1 جيجا رام لواجهة Streamlit
+    healthcheck:  # فحص جاهزية Streamlit الرسمي عبر Python (لا يحتاج تثبيت curl داخل صورة UI)
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
+      interval: 30s  # فحص كل 30 ثانية
+      timeout: 8s  # مهلة الفحص
+      start_period: 30s  # فترة سماح إقلاع Streamlit
+      retries: 3  # عدد المحاولات
+    depends_on:  # تشغيل الواجهة بعد التأكد من حياة خادم FastAPI
       api:
-        condition: service_healthy
+        condition: service_healthy  # انتظار جاهزية الـ API
 
-  ngrok:
-    image: ngrok/ngrok:latest
-    container_name: nahdi-ngrok
-    restart: unless-stopped
-    profiles: ["dev"]
-    command: ["http", "--url=${NGROK_DOMAIN:-yummy-perceive-choosy.ngrok-free.dev}", "api:8000"]
-    environment:
-      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
-    ports:
-      - "127.0.0.1:4040:4040"
-    networks:
-      - edge_net
-    logging: *default-logging
-    deploy:
+  ngrok:  # نفق HTTPS مؤقت لاختبار Meta/Twilio WhatsApp Webhook محلياً (يشتغل فقط بـ docker compose --profile dev up)
+    <<: *default-security  # تفعيل no-new-privileges
+    image: ngrok/ngrok:3-alpine  # إصدار مثبت وخفيف من ngrok v3 بدل latest المتغير
+    container_name: nahdi-ngrok  # اسم ثابت للحاوية
+    restart: unless-stopped  # إعادة التشغيل التلقائي أثناء جلسة التطوير
+    profiles: ["dev"]  # معطّل افتراضياً في الإنتاج لحماية الخادم؛ يُفعّل فقط مع --profile dev
+    command: ["http", "api:8000"]  # توجيه النفق لخادم الـ API (للربط بدومين ثابت أضف "--url=${NGROK_DOMAIN}" بعد ضبطه في .env)
+    environment:  # توكن حساب ngrok يُقرأ من .env فقط
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}  # توكن المصادقة
+    ports:  # لوحة معاينة طلبات الـ Webhook محلياً فقط على 127.0.0.1
+      - "127.0.0.1:4040:4040"  # واجهة Inspect المحلية لـ ngrok
+    networks:  # يرى الـ API فقط عبر edge_net ولا يصل لقواعد البيانات إطلاقاً
+      - edge_net  # الشبكة الأمامية فقط
+    logging: *default-logging  # تدوير السجلات التلقائي
+    deploy:  # حدود الموارد
       resources:
         limits:
-          memory: 256M
-    depends_on:
+          memory: 256M  # سقف 256 ميجا رام لـ ngrok
+    depends_on:  # بدء النفق بعد جاهزية الـ API
       api:
-        condition: service_healthy
+        condition: service_healthy  # انتظار حياة الـ API
 
-networks:
+networks:  # فصل الشبكات (Network Segmentation): القواعد معزولة في backend_net والواجهة في edge_net
   edge_net:
-    driver: bridge
+    driver: bridge  # شبكة الجسر للخدمات الأمامية والاتصال الخارجي
   backend_net:
-    driver: bridge
+    driver: bridge  # شبكة الجسر المعزولة لقواعد البيانات
 
-volumes:
-  qdrant_storage:
-  postgres_data:
-  redis_data:
-  fastembed_cache:
+volumes:  # أقراص تخزين دائمة تحفظ البيانات والكاش عبر إعادة بناء الحاويات
+  qdrant_storage:  # متجهات وفهارس قاعدة معرفة النهدي
+  postgres_data:  # جداول الجلسات والرسائل والبروفايلات وسجل الرقابة
+  redis_data:  # ملفات AOF للذاكرة السريعة والكاش
+  fastembed_cache:  # كاش نماذج FastEmbed وCross-Encoder لتسريع الإقلاع

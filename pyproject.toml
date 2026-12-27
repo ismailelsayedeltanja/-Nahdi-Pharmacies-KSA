@@ -1,26 +1,160 @@
-[project]
-name = "nahdi-rag-production"
-version = "1.0.0"
-description = "Production-grade Advanced RAG System for Nahdi Pharmacies (KSA) with FastAPI, Qdrant, Groq, PostgreSQL/Redis Tiered Memory, WhatsApp & Streamlit."
-readme = "README.md"
-requires-python = ">=3.11"
+# ==============================================================================
+# الصورة الكبيرة في سطر واحد:
+# ملف `pyproject.toml` ده هو "دستور جودة الكود والفحص الآلي" لمنصة صيدليات النهدي —
+# بيجمع في مكان واحد هوية المشروع وإعدادات الأدوات الأربعة اللي بتضمن إن مفيش
+# خطأ أمني أو خطأ أنواع أو تنسيق عشوائي يدخل الإنتاج أو GitHub:
+# 1) `Ruff`: فاحص ومُنسّق فائق السرعة (أسلوب + أخطاء منطقية + أمان Bandit + Async).
+# 2) `Mypy`: فحص صارم للأنواع (Static Type Checking) متوافق مع Pydantic v2.
+# 3) `Pytest`: تشغيل الاختبارات غير المتزامنة (`asyncio_mode = "auto"`) وتصنيفها.
+# 4) `Coverage`: قياس نسبة تغطية الاختبارات لكود `app/` مع تقارير واضحة للـ CI/CD.
+#
+# ليه التعديلات دي شغل شركات وبروداكشن؟
+# 1) تفعيل فحص الأمان والأداء غير المتزامن في Ruff (`S`, `ASYNC`, `T20`, `C4`, `PIE`):
+#    - قاعدة `S` (Bandit) بتصطاد تلقائياً تسريب كلمات السر، استخدام `random` بدل
+#      `secrets`، استدعاء `requests` بدون `timeout`، وثغرات حقن الأوامر/SQL.
+#    - قاعدة `ASYNC` بتمنع استخدام دوال مجمّدة (مثل `time.sleep`) جوه `async def`.
+#    - قاعدة `T20` بتمنع نسيان `print()` جوه `app/` بدل `structlog` المنظّم.
+#    - تهيئة `extend-immutable-calls` لـ FastAPI (`Depends`, `Query`, `File`, `Form`)
+#      علشان قاعدة `B008` ما تديش إنذارات كاذبة على مسارات الـ API، وتخصيص
+#      `per-file-ignores` للاختبارات علشان `assert` وبيانات الاختبار الوهمية تعدّي بنظافة.
+# 2) منع مشاكل نهايات السطور بين Windows وDocker (`line-ending = "lf"`):
+#    توحيد تنسيق Ruff على `LF` علشان الملفات المعدّلة في VS Code على ويندوز
+#    تفضل نظيفة ومتطابقة داخل حاويات لينكس بدون تغييرات وهمية في `git diff`.
+# 3) تشديد Mypy على `app/` و`scripts/` بدون تعطيل الاختبارات:
+#    تفعيل `pydantic.mypy` و`warn_unused_ignores` و`disallow_untyped_defs`
+#    و`strict_equality` على كود الإنتاج، مع استثناء الاختبارات في `overrides`
+#    علشان دوال `test_*` تفضل بسيطة وسريعة الكتابة، واستبعاد `.venv` و`.nahdi`.
+# 4) تجهيز `Pytest` و`Coverage` للـ CI/CD:
+#    تعريف علامات الاختبار (`unit`, `integration`, `e2e`, `slow`) مع `--strict-markers`
+#    لمنع أخطاء الإملاء في الـ markers، وإضافة إعدادات `coverage` لقياس التغطية بسهولة.
+#
+# إزاي الملف ده مربوط بباقي المشروع؟
+# 1) `check.ps1`: يقرأ منه تلقائياً قواعد `ruff` و`mypy` و`pytest` عند التشغيل.
+# 2) `docker/Dockerfile.api`: ينسخ `pyproject.toml` مع ملفات المشروع لثبات الإعدادات.
+# 3) `app/` و`streamlit_app/` و`scripts/` و`tests/`: تخضع جميعها لنفس معايير الجودة.
+# ==============================================================================
 
-# Test.>>>>> بنعمل فحص
+[project]  # البيانات التعريفية الرسمية للمشروع (PEP 621)
+name = "nahdi-rag-production"  # الاسم الرسمي لحزمة المشروع
+version = "1.0.0"  # رقم الإصدار الإنتاجي الحالي
+description = "Production-grade Advanced RAG System for Nahdi Pharmacies (KSA) with FastAPI, Qdrant, Groq, PostgreSQL/Redis Tiered Memory, WhatsApp & Streamlit."  # وصف المنصة
+readme = "README.md"  # ملف التوثيق الرئيسي للمستودع
+requires-python = ">=3.11"  # الحد الأدنى المطلوب لبايثون (نستخدم ميزات 3.11 مثل Self وtomllib)
+
+# ==============================================================================
+# 1) Ruff — الفحص السريع للكود والأمان والأداء غير المتزامن والتنسيق الموحّد
+# ==============================================================================
 [tool.ruff]
-line-length = 100
-target-version = "py311"
+line-length = 100  # طول السطر القياسي للكود (مع تجاهل E501 للسماح بالتعليقات العربية التوضيحية)
+target-version = "py311"  # توليد اقتراحات تحديث صياغة بايثون المتوافقة مع 3.11
+exclude = [  # استبعاد البيئات الافتراضية وملفات الكاش والبيانات من الفحص لتسريع الأداة
+    ".git",
+    ".venv",
+    "venv",
+    ".nahdi",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "alembic/versions",
+    "build",
+    "dist",
+    "data",
+    "logs",
+]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
-ignore = ["E501"]
+# مجموعات القواعد المفعّلة للإنتاج:
+# E/W: أخطاء وأسلوب pycodestyle | F: أخطاء Pyflakes | I: ترتيب الاستيرادات (isort)
+# UP: تحديث صياغة بايثون 3.11+ | B: مصيدة الأخطاء الشائعة (bugbear) | SIM: تبسيط المنطق
+# C4: تحسين الـ comprehensions | PIE: إزالة الكود الزائد | S: فحوصات الأمان (Bandit)
+# ASYNC: منع الكود المجمّد داخل async def | T20: منع print() العشوائي في الإنتاج
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "C4", "PIE", "S", "ASYNC", "T20"]
+ignore = [
+    "E501",    # السماح بالسطور الطويلة للتعليقات العربية التفصيلية والنصوص الطبية والروابط
+    "SIM105",  # إبقاء try/except/pass الصريح عند الحاجة لوضوحه مع التعليقات وتفادي استيراد contextlib
+    "S110",    # السماح بعزل أخطاء التنظيف غير الحرجة (مثل rollback cleanup) دون إسقاط التدفق الرئيسي
+]
 
+[tool.ruff.lint.per-file-ignores]
+# قواعد مرنة للاختبارات فقط (السماح بـ assert وأسرار الاختبار الوهمية والطباعة)
+"tests/**/*.py" = ["S101", "S105", "S106", "T201", "B011"]
+# السماح بالطباعة في سكريبتات الطرفية إذا لزم الأمر
+"scripts/**/*.py" = ["T201"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "scripts", "streamlit_app"]  # تجميع استيرادات المشروع في بلوك مستقل وواضح
+combine-as-imports = true  # دمج الاستيرادات المتشابهة بترتيب نظيف
+
+[tool.ruff.lint.flake8-bugbear]
+# تعريف أدوات FastAPI المعيارية كاستدعاءات آمنة داخل معاملات الدوال لمنع إنذار B008 الكاذب
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.params.Depends",
+    "fastapi.Query",
+    "fastapi.Path",
+    "fastapi.Header",
+    "fastapi.Cookie",
+    "fastapi.Body",
+    "fastapi.Form",
+    "fastapi.File",
+    "fastapi.Security",
+]
+
+[tool.ruff.format]
+quote-style = "double"  # توحيد علامات التنصيص المزدوجة في كل المشروع
+indent-style = "space"  # استخدام مسافات قياسية (4 مسافات) بدل Tab
+line-ending = "lf"  # توحيد نهايات السطور إلى LF للتوافق التام بين Windows وDocker Linux
+
+# ==============================================================================
+# 2) Mypy — الفحص الصارم لأنواع البيانات قبل التشغيل
+# ==============================================================================
 [tool.mypy]
-python_version = "3.11"
-warn_return_any = true
-warn_unused_configs = true
-ignore_missing_imports = true
+python_version = "3.11"  # نسخة بايثون المستهدفة
+plugins = ["pydantic.mypy"]  # تفعيل إضافة Pydantic v2 الرسمية لفهم BaseModel وBaseSettings بدقة
+warn_return_any = true  # تحذير لو دالة بنوع محدد ترجع Any بالغلط
+warn_unused_configs = true  # كشف أي إعداد قديم أو مكتوب خطأ في ملف mypy
+warn_unused_ignores = true  # منع بقاء تعليقات # type: ignore غير لازمة في الكود
+warn_redundant_casts = true  # كشف أي cast() زائد عن الحاجة
+disallow_untyped_defs = true  # إلزام كتابة أنواع المعاملات والإرجاع في دوال الإنتاج
+check_untyped_defs = true  # فحص جسم أي دالة حتى لو لم تُوثّق أنواعها
+no_implicit_optional = true  # منع اعتبار None ضمنياً بدون كتابة "| None" صراحةً
+strict_equality = true  # منع المقارنات المستحيلة بين أنواع غير متوافقة (مثل str == int)
+ignore_missing_imports = true  # عدم التوقف بسبب المكتبات الخارجية التي لا توفر ملفات stubs
+exclude = '(^|[\\/])(\.venv|venv|\.nahdi|alembic[\\/]versions|build|dist)([\\/]|$)'  # استبعاد البيئات والمجلدات المولّدة
 
+
+# ==============================================================================
+# 3) Pytest — إعدادات تشغيل وتصنيف الاختبارات غير المتزامنة
+# ==============================================================================
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
-testpaths = ["tests"]
-pythonpath = ["."]
+asyncio_mode = "auto"  # تشغيل اختبارات async def تلقائياً بدون تكرار @pytest.mark.asyncio
+testpaths = ["tests"]  # مجلد الاختبارات الرسمي
+pythonpath = ["."]  # إضافة جذر المشروع لـ sys.path لضمان نجاح استيراد app.* دائماً
+addopts = "-ra --strict-markers"  # عرض ملخص شامل لكل الحالات ومنع أي marker غير مسجّل
+markers = [  # تصنيفات رسمية لتشغيل شرائح محددة من الاختبارات في CI/CD
+    "unit: Fast isolated unit tests with mocked external services",
+    "integration: Tests requiring local or containerized Redis, Postgres, or Qdrant",
+    "e2e: Full end-to-end API and WhatsApp workflow tests",
+    "slow: Long-running tests such as real model embedding or reranker checks",
+]
+
+# ==============================================================================
+# 4) Coverage — قياس نسبة تغطية الاختبارات لكود الإنتاج
+# ==============================================================================
+[tool.coverage.run]
+source = ["app"]  # قياس التغطية على كود الخادم الإنتاجي في app/
+branch = true  # قياس تغطية الفروع الشرطية (if/else) وليس السطور فقط
+omit = [  # استبعاد ملفات الحزمة الفارغة والاختبارات من الحساب
+    "*/__init__.py",
+    "tests/*",
+]
+
+[tool.coverage.report]
+show_missing = true  # عرض أرقام السطور غير المغطاة بالاختبارات مباشرة في التقرير
+precision = 1  # عرض النسبة المئوية بدقة رقم عشري واحد
+exclude_lines = [  # استبعاد السطور غير القابلة للتنفيذ الفعلي وقت الاختبار
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+    "@abstractmethod",
+]
