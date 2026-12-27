@@ -1,4 +1,4 @@
-"""Nahdi Pharmacies Production v2 — Apple-Style React 18 + Streamlit Hybrid Console.
+﻿"""Nahdi Pharmacies Production v2 — Apple-Style React 18 + Streamlit Hybrid Console.
 
 Production upgrades:
 1. Medication Photo Vision RAG (/api/v1/chat/vision) with server-side WebP compression & lazy-loaded previews
@@ -438,7 +438,7 @@ with st.sidebar:
     st.session_state.ui_lang = st.radio(
         label="Language / اللغة",
         options=["ar", "en"],
-        format_func=lambda x: "العربية" if x == "ar" else "English",
+        format_func=lambda x: "العربية" if x == "ar" else "en",
         horizontal=True,
         index=0 if st.session_state.ui_lang == "ar" else 1,
     )
@@ -571,9 +571,9 @@ with st.sidebar:
     )
     dialect_option = st.selectbox(
         T["dialect_label"],
-        options=["auto", "saudi", "egyptian", "msa"],
+        options=["ar", "saudi", "egyptian", "msa"],
         format_func=lambda x: {
-            "auto": T["dialect_auto"],
+            "ar": T["dialect_auto"],
             "saudi": T["dialect_saudi"],
             "egyptian": T["dialect_egyptian"],
             "msa": T["dialect_msa"],
@@ -701,7 +701,7 @@ def render_chat_panel(is_admin: bool) -> None:
                             "channel": "streamlit",
                             "user_phone": user_phone or "",
                             "category_filter": "" if category_filter == "all" else category_filter,
-                            "force_dialect": "" if dialect_option == "auto" else dialect_option,
+                            "force_dialect": "" if dialect_option == "ar" else dialect_option,
                         },
                         timeout=90,
                     )
@@ -783,7 +783,7 @@ def render_chat_panel(is_admin: bool) -> None:
                 "channel": "streamlit",
                 "user_phone": user_phone or None,
                 "category_filter": None if category_filter == "all" else category_filter,
-                "force_dialect": None if dialect_option == "auto" else dialect_option,
+                "force_dialect": None if dialect_option == "ar" else dialect_option,
             }
             try:
                 resp = requests.post(f"{API_V1}/chat", json=payload, timeout=90)
@@ -848,7 +848,7 @@ else:
             with c_cat:
                 up_cat = st.selectbox(T["ingest_cat"], st.session_state.categories_cache)
             with c_lang:
-                up_lang = st.selectbox(T["ingest_lang"], ["ar", "en", "bilingual"])
+                up_lang = st.selectbox(T["ingest_lang"], ["ar", "en", "ar"])
 
             if st.button(T["btn_index_files"], disabled=not uploaded_files, help=f"(!) {T['btn_index_files_help']}"):
                 progress = st.progress(0)

@@ -1,4 +1,4 @@
-"""
+﻿"""
 ==============================================================================
 الصورة الكبيرة في سطر واحد:
 ملف `streamlit_app/app.py` ده هو "واجهة الويب التفاعلية الهادئة" بتاعة مساعد
@@ -103,7 +103,7 @@ TEXT: dict[str, dict[str, str]] = {  # نصوص الواجهة المختصرة 
         "align": "right",  # محاذاة لليمين
         "title": "مساعد النهدي الذكي",  # العنوان الرئيسي
         "subtitle": "محادثة دوائية ذكية مدعومة بقاعدة معرفة Qdrant",  # وصف مختصر هادئ
-        "lang_btn": "EN",  # زر التبديل للإنجليزية
+        "lang_btn": "en",  # زر التبديل للإنجليزية
         "refresh_help": "تحديث حالة الاتصال وعدد المتجهات",  # تلميح زر التحديث السريع
         "kb_title": "رفع ملفات Vector Store",  # عنوان قسم الرفع في الشريط الجانبي
         "kb_hint": "اختر ملفاتك (PDF / DOCX / JSON / CSV / MD / TXT)",  # نص رافع الملفات
@@ -334,7 +334,7 @@ def _ingest_file_with_real_progress(  # إرسال الملف لمسار الب�
         return False, 0, f"{t_dict['err_too_large']} (20 MB)."  # رسالة فورية واضحة
 
     payload_files = {"file": (filename, raw_bytes, uploaded_file.type or "application/octet-stream")}  # بيانات الملف ونوع MIME
-    payload_data = {"category": "general", "language": "bilingual"}  # حقول الفهرسة الافتراضية
+    payload_data = {"category": "general", "language": "ar"}  # حقول الفهرسة الافتراضية
     t0 = time.perf_counter()  # تسجيل وقت البداية
 
     progress_slot.markdown(  # عرض بداية الرفع الحقيقي (5%)
