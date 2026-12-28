@@ -18,22 +18,48 @@
 3) طبقات `app/memory/` و`app/rag/` و`app/integrations/whatsapp/`: ده المكان اللي بيربطهم ببعض بالترتيب الصح.
 """  # وصف وظيفة الملف وربطه بالمشروع في أول سطر علشان بايثون يحفظه في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق مع بايثون 3.11+
+)
 
-from dataclasses import dataclass  # أداة جاهزة في بايثون لبناء كلاس تخزين بيانات نظيف بدل كتابة __init__ يدوياً
+from dataclasses import (
+    dataclass,  # أداة جاهزة في بايثون لبناء كلاس تخزين بيانات نظيف بدل كتابة __init__ يدوياً
+)
 from typing import cast  # تعريف أداة mypy بنوع القيمة الراجعة صراحةً بدون الحاجة لـ # type: ignore
 
-from fastapi import HTTPException, Request, status  # Request لقراءة app.state وHTTPException لرد 503 آمن لو الحاوية مش جاهزة
+from fastapi import (  # Request لقراءة app.state وHTTPException لرد 503 آمن لو الحاوية مش جاهزة
+    HTTPException,
+    Request,
+    status,
+)
 
-from app.core.logging import get_logger  # جلب المسجّل المنظم لتسجيل اكتمال أو فشل تجميع الخدمات وقت الإقلاع
-from app.integrations.whatsapp.service import WhatsAppWebhookService  # خدمة معالجة والرد على رسايل Webhook بتاعة واتساب
-from app.memory.redis_client import RedisMemoryClient  # عميل Redis المسؤول عن الذاكرة القصيرة L1 والكاش وحماية المعدل (Rate Limit)
-from app.memory.tiered_memory_manager import TieredMemoryManager  # مدير الذاكرة متعددة الطبقات (يربط Redis السريع بـ PostgreSQL الدائم)
-from app.rag.embeddings import HybridEmbeddingService  # خدمة تحويل النصوص لمتجهات دلالية (Dense) ومعجمية (BM25) عبر FastEmbed
-from app.rag.groq_client import GroqLLMClient  # العميل غير المتزامن اللي بيكلم نماذج Groq لتوليد الإجابات وإعادة صياغة الأسئلة
-from app.rag.pipeline import AdvancedRAGPipeline  # خط أنابيب الـ RAG الكامل اللي بيجمع البحث وإعادة الترتيب والذاكرة وتوليد الرد
-from app.rag.qdrant_store import QdrantHybridStore  # عميل قاعدة بيانات المتجهات Qdrant لتخزين الفقرات والبحث الهجين
-from app.rag.reranker import DocumentReranker  # نموذج Cross-Encoder اللي بيعيد ترتيب نتائج Qdrant ويختار أدق فقرات للإجابة
+from app.core.logging import (
+    get_logger,  # جلب المسجّل المنظم لتسجيل اكتمال أو فشل تجميع الخدمات وقت الإقلاع
+)
+from app.integrations.whatsapp.service import (
+    WhatsAppWebhookService,  # خدمة معالجة والرد على رسايل Webhook بتاعة واتساب
+)
+from app.memory.redis_client import (
+    RedisMemoryClient,  # عميل Redis المسؤول عن الذاكرة القصيرة L1 والكاش وحماية المعدل (Rate Limit)
+)
+from app.memory.tiered_memory_manager import (
+    TieredMemoryManager,  # مدير الذاكرة متعددة الطبقات (يربط Redis السريع بـ PostgreSQL الدائم)
+)
+from app.rag.embeddings import (
+    HybridEmbeddingService,  # خدمة تحويل النصوص لمتجهات دلالية (Dense) ومعجمية (BM25) عبر FastEmbed
+)
+from app.rag.groq_client import (
+    GroqLLMClient,  # العميل غير المتزامن اللي بيكلم نماذج Groq لتوليد الإجابات وإعادة صياغة الأسئلة
+)
+from app.rag.pipeline import (
+    AdvancedRAGPipeline,  # خط أنابيب الـ RAG الكامل اللي بيجمع البحث وإعادة الترتيب والذاكرة وتوليد الرد
+)
+from app.rag.qdrant_store import (
+    QdrantHybridStore,  # عميل قاعدة بيانات المتجهات Qdrant لتخزين الفقرات والبحث الهجين
+)
+from app.rag.reranker import (
+    DocumentReranker,  # نموذج Cross-Encoder اللي بيعيد ترتيب نتائج Qdrant ويختار أدق فقرات للإجابة
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.api.dependencies)
 

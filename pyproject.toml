@@ -120,7 +120,12 @@ check_untyped_defs = true  # فحص جسم أي دالة حتى لو لم تُو
 no_implicit_optional = true  # منع اعتبار None ضمنياً بدون كتابة "| None" صراحةً
 strict_equality = true  # منع المقارنات المستحيلة بين أنواع غير متوافقة (مثل str == int)
 ignore_missing_imports = true  # عدم التوقف بسبب المكتبات الخارجية التي لا توفر ملفات stubs
+follow_imports_for_stubs = true  # تطبيق follow_imports=skip على ملفات .pyi (مثل numpy py312 stubs)
 exclude = '(^|[\\/])(\.venv|venv|\.nahdi|alembic[\\/]versions|build|dist)([\\/]|$)'  # استبعاد البيئات والمجلدات المولّدة
+
+[[tool.mypy.overrides]]
+module = ["numpy", "numpy.*"]
+follow_imports = "skip"
 
 
 # ==============================================================================
@@ -128,6 +133,7 @@ exclude = '(^|[\\/])(\.venv|venv|\.nahdi|alembic[\\/]versions|build|dist)([\\/]|
 # ==============================================================================
 [tool.pytest.ini_options]
 asyncio_mode = "auto"  # تشغيل اختبارات async def تلقائياً بدون تكرار @pytest.mark.asyncio
+asyncio_default_fixture_loop_scope = "function"  # توحيد نطاق حلقة الأحداث لـ pytest-asyncio
 testpaths = ["tests"]  # مجلد الاختبارات الرسمي
 pythonpath = ["."]  # إضافة جذر المشروع لـ sys.path لضمان نجاح استيراد app.* دائماً
 addopts = "-ra --strict-markers"  # عرض ملخص شامل لكل الحالات ومنع أي marker غير مسجّل

@@ -33,15 +33,30 @@ L2 PostgreSQL) — بيوحّد شكل كل رسالة فردية (`Conversation
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import re  # لتنظيف النصوص المسترجعة من Redis/PostgreSQL من محارف التحكم والـ Null Bytes
-from datetime import UTC, datetime  # UTC لتوقيت موحد مع منطقة زمنية بديل آمن لـ datetime.utcnow المهجورة
-from typing import Any, Literal  # Any لمدخلات فلاتر mode="before"، وLiteral لحصر أدوار الرسائل بالقيم القياسية فقط
+from datetime import (  # UTC لتوقيت موحد مع منطقة زمنية بديل آمن لـ datetime.utcnow المهجورة
+    UTC,
+    datetime,
+)
+from typing import (  # Any لمدخلات فلاتر mode="before"، وLiteral لحصر أدوار الرسائل بالقيم القياسية فقط
+    Any,
+    Literal,
+)
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator  # أدوات Pydantic v2 للتحقق والتأمين والتسلسل
+from pydantic import (  # أدوات Pydantic v2 للتحقق والتأمين والتسلسل
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+)
 
-from app.core.security import normalize_phone_number  # توحيد أرقام الهواتف المصرية/السعودية لصيغة E.164 القياسية
+from app.core.security import (
+    normalize_phone_number,  # توحيد أرقام الهواتف المصرية/السعودية لصيغة E.164 القياسية
+)
 
 _UNSAFE_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")  # حذف محارف التحكم والـ Null Bytes مع إبقاء \n و\t و\r
 _MAX_TURN_CONTENT_CHARS = 32_000  # سقف أمان لمحتوى الرسالة الواحدة لمنع تضخم استجابة الذاكرة من بيانات تالفة

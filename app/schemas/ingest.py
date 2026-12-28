@@ -34,14 +34,21 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import json  # للتحقق من إن قاموس metadata قابل للتحويل لـ JSON بدون NaN/Inf وحساب حجمه بالبايت
 import math  # لاكتشاف أي أرقام عائمة غير صالحة (NaN / Infinity) داخل metadata قبل إرسالها لـ Qdrant
 import re  # للتعبيرات النمطية الصارمة لفحص التصنيف واللغة ومفاتيح metadata وتنظيف محارف التحكم
 from typing import Any  # نوع مرن لقيم metadata الديناميكية بعد فحصها أمنياً
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator  # أدوات Pydantic v2 لبناء وتأمين وفحص النماذج
+from pydantic import (  # أدوات Pydantic v2 لبناء وتأمين وفحص النماذج
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+)
 
 _MAX_CONTENT_CHARS = 500_000  # سقف أمان (500 ألف حرف) للنص الخام الواحد لمنع استنزاف الرام والـ CPU وقت التقطيع
 _MAX_METADATA_KEYS = 32  # أقصى عدد مفاتيح مسموح داخل قاموس metadata لمنع تضخم Payload داخل Qdrant

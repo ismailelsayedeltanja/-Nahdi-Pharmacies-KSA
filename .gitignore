@@ -1,8 +1,8 @@
-# Python
-Run.md
-git_inist.md
-Database .pdf
-git_inistructions.md
+# ==============================================================================
+# Nahdi Pharmacy Advanced RAG — .gitignore (Production & Local Safety)
+# ==============================================================================
+
+# --- Python Bytecode & Packaging ---
 __pycache__/
 *.py[cod]
 *$py.class
@@ -24,47 +24,63 @@ wheels/
 .installed.cfg
 *.egg
 
-# Virtual Environments
+# --- Virtual Environments ---
 .venv/
 venv/
 ENV/
 env/
+.nahdi/
 
-# Environment & Secrets
+# --- Environment Variables, Secrets & Certificates ---
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 *.pem
 *.key
+*.crt
+*.p12
+secrets/
 
-# Local Git & Setup Cheat Sheet (Requested to be ignored by Git)
-git_inist
-git_inist.md
-git_inist.txt
+# --- Testing, Linting & Coverage ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
 
-# IDE & Editors
+# --- Local Data, Logs, Databases & Caches ---
+logs/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+fastembed_cache/
+qdrant_storage/
+postgres_data/
+redis_data/
+
+# --- IDE & OS Artifacts ---
 .vscode/
 .idea/
 *.swp
 *.swo
 .DS_Store
-Makefile
-# Testing, Linting & Coverage
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-htmlcov/
-.coverage
-Run.md
-# Local Data & Logs
-logs/
-*.log
-qdrant_storage/
-postgres_data/
-redis_data/
-Link_to_WhatsApp
-git_inistructions
+Thumbs.db
+Desktop.ini
 
-check.ps1
+# --- Local Helper Scripts, Runtime State & Private Notes ---
 .run_state.json
+Link_to_WhatsApp
+Database .pdf
+Run.md
+git_inist
+git_inist.md
+git_inist.txt
+git_inistructions
+git_inistructions.md
+Makefile
+check.ps1
 run_all.ps1

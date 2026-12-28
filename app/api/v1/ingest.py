@@ -1,4 +1,4 @@
-"""
+r"""
 ==============================================================================
 الصورة الكبيرة في سطر واحد:
 ملف `app/api/v1/ingest.py` ده هو "مطبعة ومخزن المعرفة بتاع الصيدلية" —
@@ -39,7 +39,9 @@ JSON, CSV, MD, TXT) أو نصوص خام، والملف يفحصها أمنيا�
 ==============================================================================
 """  # وصف معماري وأمني شامل في أول سطر قبل __future__ علشان بايثون يحفظه رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # ترحيل الشغل الثقيل (تقطيع الملفات) لـ Thread منفصل + فرض مهل زمنية ومنع تعليق الـ Event Loop
 import io  # تغليف بايتات ملفات DOCX في مجرى ذاكرة لفحصها بـ zipfile بدون كتابة ملفات مؤقتة على الهارد
@@ -50,21 +52,53 @@ import re  # التحقق الصارم من أسماء التصنيف واللغ
 import secrets  # مقارنة مفاتيح الـ API بزمن ثابت (Constant-Time) لمنع هجمات التوقيت (Timing Attacks)
 import time  # قياس زمن كل مرحلة من مراحل الفهرسة بالمللي ثانية للمراقبة واكتشاف البطء
 import zipfile  # فحص ملفات DOCX (وهي أصلاً أرشيف ZIP) ضد التلف وهجمات Zip Bomb قبل فك ضغطها
-from collections.abc import AsyncGenerator  # نوع الإرجاع الصحيح لدالة async def التي تحتوي على yield في بايثون 3.11+
+from collections.abc import (
+    AsyncGenerator,  # نوع الإرجاع الصحيح لدالة async def التي تحتوي على yield في بايثون 3.11+
+)
 from pathlib import Path  # استخراج اسم الملف وامتداده بأمان بعد توحيد الفواصل
-from typing import Annotated, Any, Literal  # Annotated لصيغة FastAPI الحديثة وAny للـ JSON وLiteral لحصر القيم الثابتة
+from typing import (  # Annotated لصيغة FastAPI الحديثة وAny للـ JSON وLiteral لحصر القيم الثابتة
+    Annotated,
+    Any,
+    Literal,
+)
 
 import structlog  # لقراءة request_id من contextvars وربطه بالمسجّل قبل بدء StreamingResponse
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile, status  # مكونات FastAPI الأساسية
-from fastapi.responses import StreamingResponse  # بث استجابة متدفقة لحظية (NDJSON) لتقدم الـ Embedding الحقيقي
+from fastapi import (  # مكونات FastAPI الأساسية
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    UploadFile,
+    status,
+)
+from fastapi.responses import (
+    StreamingResponse,  # بث استجابة متدفقة لحظية (NDJSON) لتقدم الـ Embedding الحقيقي
+)
 from pydantic import BaseModel, Field  # تعريف نموذج رد موحد وموثق لمسار حذف وإعادة بناء المجموعة
 
-from app.api.dependencies import ServiceContainer, get_container  # حقن صندوق الخدمات المشتركة للوصول لمخزن Qdrant
-from app.core.config import get_settings  # قراءة إعدادات المشروع (اسم المجموعة ومفتاح الإدارة وبيئة التشغيل)
-from app.core.exceptions import NahdiRAGError  # الكلاس الأب لأخطاء المنصة للتمييز بين الأخطاء الآمنة والأعطال الداخلية
+from app.api.dependencies import (  # حقن صندوق الخدمات المشتركة للوصول لمخزن Qdrant
+    ServiceContainer,
+    get_container,
+)
+from app.core.config import (
+    get_settings,  # قراءة إعدادات المشروع (اسم المجموعة ومفتاح الإدارة وبيئة التشغيل)
+)
+from app.core.exceptions import (
+    NahdiRAGError,  # الكلاس الأب لأخطاء المنصة للتمييز بين الأخطاء الآمنة والأعطال الداخلية
+)
 from app.core.logging import get_logger  # المسجّل المنظم (JSON + request_id + فلتر إخفاء الأسرار)
-from app.rag.chunker import build_chunks_from_document, parse_uploaded_file_to_chunks  # استخراج النصوص وتقطيعها إلى Chunks
-from app.schemas.ingest import CollectionStatsResponse, IngestResponse, IngestTextRequest  # نماذج Pydantic للطلبات والردود
+from app.rag.chunker import (  # استخراج النصوص وتقطيعها إلى Chunks
+    build_chunks_from_document,
+    parse_uploaded_file_to_chunks,
+)
+from app.schemas.ingest import (  # نماذج Pydantic للطلبات والردود
+    CollectionStatsResponse,
+    IngestResponse,
+    IngestTextRequest,
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث منظم باسم الملف الحالي (app.api.v1.ingest)
 
@@ -83,7 +117,7 @@ _PARSE_TIMEOUT_SECONDS = 60.0  # مهلة 60 ثانية لاستخراج وتق�
 _UPSERT_TIMEOUT_SECONDS = 120.0  # مهلة 120 ثانية لرفع الدفعة الواحدة إلى Qdrant
 _STREAM_TIMEOUT_SECONDS = 300.0  # سقف إجمالي 5 دقائق لجلسة الفهرسة المتدفقة كاملة
 _SAFE_LABEL_PATTERN = re.compile(r"^[A-Za-z0-9_\-\u0600-\u06FF ]{1,64}$")  # السماح بحروف إنجليزية/عربية وأرقام وشرطات فقط في category
-_SAFE_LANG_PATTERN = re.compile(r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{2,8})?$")  # صيغة كود لغة قياسي مثل ar أو en أو ar-SA
+_SAFE_LANG_PATTERN = re.compile(r"^[A-Za-z]{2,16}(?:-[A-Za-z0-9]{2,8})?$")  # صيغة كود لغة قياسي مثل ar أو en أو ar-SA
 _CONTROL_CHARS_PATTERN = re.compile(r"[\x00-\x1f\x7f]")  # لاكتشاف وإزالة محارف التحكم والأسطر الجديدة من أسماء الملفات
 _NDJSON_HEADERS: dict[str, str] = {  # هيدرات بروداكشن تضمن وصول تحديثات التقدم لحظياً بدون تجميع في Nginx أو البروكسي
     "Cache-Control": "no-store, no-cache, no-transform",  # منع أي كاش أو تعديل على البث المتدفق
@@ -120,13 +154,13 @@ def _validate_ingest_labels(category: str, language: str) -> tuple[str, str]:  #
     clean_language = language.strip().lower()  # توحيد كود اللغة لحروف صغيرة
     if not _SAFE_LABEL_PATTERN.fullmatch(clean_category):  # رفض أي رموز حقن أو نصوص ضخمة في التصنيف
         raise HTTPException(  # رد 422 واضح للعميل
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,  # كود خطأ تحقق من المدخلات
+            status_code=422,  # كود خطأ تحقق من المدخلات
             detail="Invalid category format. Use letters, digits, spaces, '-' or '_' (max 64 chars).",  # رسالة واضحة
         )  # نهاية الرفض
     if not _SAFE_LANG_PATTERN.fullmatch(clean_language):  # رفض أي كود لغة غير قياسي
         raise HTTPException(  # رد 422
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,  # كود خطأ تحقق
-            detail="Invalid language code format (e.g., 'ar', 'en', 'ar-sa').",  # أمثلة مقبولة
+            status_code=422,  # كود خطأ تحقق
+            detail="Invalid language code format (e.g., 'ar', 'en', 'ar-sa', 'bilingual').",  # أمثلة مقبولة
         )  # نهاية الرفض
     return clean_category, clean_language  # إرجاع القيمتين الموثقتين
 
@@ -263,7 +297,7 @@ async def ingest_raw_text(  # معالجة إدخال النص الخام وتق
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,  # كود 504
         ) from exc  # ربط الاستثناء
     if not chunks:  # رفض النص الفارغ الذي لم ينتج أي فقرات صالحة للفهرسة
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="No indexable text chunks extracted.")  # رد 422
+        raise HTTPException(status_code=422, detail="No indexable text chunks extracted.")  # رد 422
     indexed = await asyncio.wait_for(  # توليد المتجهات والرفع لـ Qdrant بمهلة أمان
         container.qdrant_store.upsert_document_chunks(chunks),  # عملية الـ Embedding والـ Upsert
         timeout=_UPSERT_TIMEOUT_SECONDS,  # سقف المهلة
@@ -317,7 +351,7 @@ async def ingest_uploaded_file(  # معالجة رفع وفهرسة ملف كا�
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc  # رد 400
     if not chunks:  # تنبيه واضح عند رفع ملف PDF صوري بلا نص قابل للاستخراج
         raise HTTPException(  # رد 422
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,  # كود 422
+            status_code=422,  # كود 422
             detail=f"No text extracted from '{safe_filename}'. If scanned PDF, OCR is required.",  # توضيح السبب
         )  # نهاية الرفض
     indexed = await asyncio.wait_for(  # توليد المتجهات ورفعها إلى Qdrant بمهلة أمان

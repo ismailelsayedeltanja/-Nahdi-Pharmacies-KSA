@@ -23,10 +23,14 @@
 
 """  # وصف شامل لوظيفة الملف وارتباطه بباقي المشروع محفوظ في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف عشان نكتب list[ConversationSession] بدون علامات تنصيص
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف عشان نكتب list[ConversationSession] بدون علامات تنصيص
+)
 
 from datetime import datetime  # نوع التاريخ والوقت لأعمدة created_at وupdated_at
-from uuid import uuid4  # توليد معرف فريد عشوائي (UUID) لكل صف جديد بدل أرقام متسلسلة سهل تخمينها (1, 2, 3)
+from uuid import (
+    uuid4,  # توليد معرف فريد عشوائي (UUID) لكل صف جديد بدل أرقام متسلسلة سهل تخمينها (1, 2, 3)
+)
 
 from sqlalchemy import (  # أدوات تعريف الأعمدة والقيود والفهارس في SQLAlchemy 2.0
     CheckConstraint,  # قيد فحص على مستوى قاعدة البيانات نفسها يمنع حفظ قيم غير منطقية (زي عدد أدوار سالب)
@@ -41,7 +45,9 @@ from sqlalchemy import (  # أدوات تعريف الأعمدة والقيود 
     func,  # استدعاء دوال قاعدة البيانات نفسها مثل NOW() عشان التوقيت ييجي من ساعة PostgreSQL الموحدة
     text,  # تغليف تعبيرات SQL الثابتة مثل "0" في server_default لتشتغل صح على PostgreSQL وSQLite
 )  # نهاية استيراد مكونات الجداول
-from sqlalchemy.ext.asyncio import AsyncAttrs  # إضافة رسمية من SQLAlchemy 2.0 تمنع أخطاء async عند الوصول للعلاقات
+from sqlalchemy.ext.asyncio import (
+    AsyncAttrs,  # إضافة رسمية من SQLAlchemy 2.0 تمنع أخطاء async عند الوصول للعلاقات
+)
 from sqlalchemy.orm import (  # أدوات ربط كلاسات بايثون بجداول قاعدة البيانات (ORM)
     DeclarativeBase,  # الكلاس الأب الذي يحول أي كلاس يورث منه إلى جدول حقيقي في القاعدة
     Mapped,  # تعريف نوع العمود بطريقة SQLAlchemy 2.0 الحديثة اللي تفهمها أداة mypy أوتوماتيك

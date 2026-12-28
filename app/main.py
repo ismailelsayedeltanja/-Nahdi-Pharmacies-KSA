@@ -43,29 +43,60 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور نقطة الدخول الرئيسية في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لدعم بايثون 3.11+ بدون مشاكل ترتيب التعريفات
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لدعم بايثون 3.11+ بدون مشاكل ترتيب التعريفات
+)
 
 import asyncio  # لتشغيل تهيئة وإغلاق الخدمات بالتوازي (gather) وفرض مهل زمنية (wait_for) وترحيل التجميع لخيط جانبي
 import os  # لقراءة أعلام التشغيل الاختيارية مثل ENABLE_API_DOCS وMETRICS_API_KEY في الإنتاج
 import re  # لفحص ترويسة X-Request-ID بنمط صارم يمنع حقن السجلات (Log Injection)
 import time  # قياس زمن معالجة كل طلب HTTP بدقة عالية بالمللي ثانية
-from collections.abc import AsyncGenerator, Awaitable, Callable  # أنواع المولّد غير المتزامن ودالة call_next بدون تكرار
-from contextlib import asynccontextmanager  # تحويل دالة async تحتوي yield إلى مدير دورة حياة للتطبيق (lifespan)
+from collections.abc import (  # أنواع المولّد غير المتزامن ودالة call_next بدون تكرار
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+)
+from contextlib import (
+    asynccontextmanager,  # تحويل دالة async تحتوي yield إلى مدير دورة حياة للتطبيق (lifespan)
+)
 from uuid import uuid4  # توليد رقم تتبع فريد عشوائي للطلبات التي لا تحمل X-Request-ID صالحاً
 
 import structlog  # تسجيل أحداث منظمة (JSON) وربط بيانات الطلب عبر contextvars
-from fastapi import FastAPI, Request, Response, status  # إطار FastAPI وكائنا الطلب والاستجابة وأكواد الحالة القياسية
-from fastapi.middleware.cors import CORSMiddleware  # وسيط ضبط النطاقات المسموح لها باستدعاء الـ API من المتصفح
-from fastapi.responses import JSONResponse  # لإرجاع رد 401 منظم لو مسار /metrics محمي بـ METRICS_API_KEY والمفتاح خاطئ
+from fastapi import (  # إطار FastAPI وكائنا الطلب والاستجابة وأكواد الحالة القياسية
+    FastAPI,
+    Request,
+    Response,
+    status,
+)
+from fastapi.middleware.cors import (
+    CORSMiddleware,  # وسيط ضبط النطاقات المسموح لها باستدعاء الـ API من المتصفح
+)
+from fastapi.responses import (
+    JSONResponse,  # لإرجاع رد 401 منظم لو مسار /metrics محمي بـ METRICS_API_KEY والمفتاح خاطئ
+)
 
-from app.api.dependencies import build_service_container  # بناء حاوية الخدمات المشتركة (Groq وQdrant وRedis وWhatsApp)
+from app.api.dependencies import (
+    build_service_container,  # بناء حاوية الخدمات المشتركة (Groq وQdrant وRedis وWhatsApp)
+)
 from app.api.v1.router import api_v1_router  # الموجه الجامع لكل مسارات الإصدار الأول (/api/v1)
 from app.core.config import get_settings  # جلب نسخة الإعدادات الواحدة (Singleton) من الرام
-from app.core.exceptions import register_exception_handlers  # تسجيل معالجات الأخطاء الموحدة لحماية تفاصيل السيرفر
-from app.core.logging import configure_structured_logging, get_logger  # تهيئة السجلات المنظمة وإنشاء مسجل أحداث
-from app.core.metrics import export_prometheus_metrics  # تصدير المقاييس بدعم تلقائي للعملية الواحدة وتعدد الـ Workers
-from app.core.security import constant_time_equals  # مقارنة ثابتة الزمن للتحقق من مفتاح /metrics الاختياري ضد Timing Attacks
-from app.db.session import close_database_engine, initialize_database_tables  # تهيئة جداول PostgreSQL وإغلاق اتصالاته
+from app.core.exceptions import (
+    register_exception_handlers,  # تسجيل معالجات الأخطاء الموحدة لحماية تفاصيل السيرفر
+)
+from app.core.logging import (  # تهيئة السجلات المنظمة وإنشاء مسجل أحداث
+    configure_structured_logging,
+    get_logger,
+)
+from app.core.metrics import (
+    export_prometheus_metrics,  # تصدير المقاييس بدعم تلقائي للعملية الواحدة وتعدد الـ Workers
+)
+from app.core.security import (
+    constant_time_equals,  # مقارنة ثابتة الزمن للتحقق من مفتاح /metrics الاختياري ضد Timing Attacks
+)
+from app.db.session import (  # تهيئة جداول PostgreSQL وإغلاق اتصالاته
+    close_database_engine,
+    initialize_database_tables,
+)
 
 logger = get_logger(__name__)  # إنشاء مسجل أحداث خاص بملف main.py
 

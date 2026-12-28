@@ -35,7 +35,9 @@ PostgreSQL + آخر الرسايل من Redis) عبر `GET /api/v1/memory/{sessi
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لفرض مهلة أمان (wait_for) على عمليات قراءة ومسح الذاكرة من Redis وPostgreSQL
 import hashlib  # لتوليد بصمة SHA-256 مختصرة لـ session_id في اللوجات علشان متتسربش أرقام هواتف العملاء
@@ -43,17 +45,39 @@ import os  # قراءة ADMIN_API_KEY كاحتياطي لو اتضبط في مت
 import re  # التحقق الصارم من صيغة session_id ومنع رموز الحقن أو المسافات أو الـ Wildcards
 import secrets  # مقارنة مفاتيح الـ API بزمن ثابت (Constant-Time) لمنع هجمات التوقيت (Timing Attacks)
 import time  # قياس زمن تنفيذ عمليات الذاكرة بالمللي ثانية لمراقبة أداء Redis وPostgreSQL
-from typing import Annotated, Literal  # Annotated لصيغة FastAPI الحديثة بدون تحذيرات Ruff، وLiteral لحصر القيمة الثابتة
+from typing import (  # Annotated لصيغة FastAPI الحديثة بدون تحذيرات Ruff، وLiteral لحصر القيمة الثابتة
+    Annotated,
+    Literal,
+)
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, status  # أدوات المسارات والحماية والتحقق
+from fastapi import (  # أدوات المسارات والحماية والتحقق
+    APIRouter,
+    Depends,
+    Header,
+    HTTPException,
+    Path,
+    Request,
+    status,
+)
 from pydantic import BaseModel, Field  # تعريف نموذج رد موثّق ومحدد الأنواع لمسار مسح الذاكرة
-from sqlalchemy.ext.asyncio import AsyncSession  # نوع جلسة PostgreSQL غير المتزامنة لتمريرها لمدير الذاكرة
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,  # نوع جلسة PostgreSQL غير المتزامنة لتمريرها لمدير الذاكرة
+)
 
-from app.api.dependencies import ServiceContainer, get_container  # صندوق الخدمات المشتركة (اللي جواه memory_manager)
-from app.core.config import get_settings  # جلب الإعدادات (ADMIN_API_KEY وهل السيرفر في بيئة الإنتاج)
-from app.core.exceptions import NahdiRAGError  # الكلاس الأب لأخطاء المنصة لإرجاع رد 504 موحّد عند انتهاء المهلة
+from app.api.dependencies import (  # صندوق الخدمات المشتركة (اللي جواه memory_manager)
+    ServiceContainer,
+    get_container,
+)
+from app.core.config import (
+    get_settings,  # جلب الإعدادات (ADMIN_API_KEY وهل السيرفر في بيئة الإنتاج)
+)
+from app.core.exceptions import (
+    NahdiRAGError,  # الكلاس الأب لأخطاء المنصة لإرجاع رد 504 موحّد عند انتهاء المهلة
+)
 from app.core.logging import get_logger  # المسجّل المنظّم (JSON + request_id + فلتر إخفاء الأسرار)
-from app.db.session import get_db_session  # توفير جلسة PostgreSQL نظيفة لكل طلب مع Rollback تلقائي عند أي استثناء
+from app.db.session import (
+    get_db_session,  # توفير جلسة PostgreSQL نظيفة لكل طلب مع Rollback تلقائي عند أي استثناء
+)
 from app.schemas.memory import SessionMemoryResponse  # نموذج Pydantic الموثق لرد استعلام الذاكرة
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.api.v1.memory)

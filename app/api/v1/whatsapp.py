@@ -40,7 +40,9 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لفرض مهلة زمنية (wait_for) على المهمة الخلفية لمعالجة رسالة واتساب ومنع تعليقها
 import base64  # لترميز ناتج HMAC-SHA1 بصيغة Base64 كما يشترط بروتوكول توقيع Twilio
@@ -51,7 +53,10 @@ import os  # قراءة TWILIO_AUTH_TOKEN كاحتياطي من البيئة ل�
 import re  # للتحقق الصارم من صيغة hub.challenge وتنظيف أسماء البروفايل من محارف التحكم
 import secrets  # مقارنة التوكنات والتوقيعات بزمن ثابت (Constant-Time) لمنع هجمات التوقيت (Timing Attacks)
 import time  # قياس زمن معالجة الرسالة في الخلفية بالمللي ثانية للمراقبة
-from typing import Annotated, Literal  # Annotated لصيغة FastAPI الحديثة بدون تحذيرات Ruff، وLiteral لحصر القيم الثابتة
+from typing import (  # Annotated لصيغة FastAPI الحديثة بدون تحذيرات Ruff، وLiteral لحصر القيم الثابتة
+    Annotated,
+    Literal,
+)
 
 import structlog  # لقراءة request_id من contextvars وتمريره للمهمة الخلفية قبل انتهاء الطلب
 from fastapi import (  # مكونات FastAPI الأساسية لبناء مسارات الـ Webhook ومعالجة المهام الخلفية
@@ -66,14 +71,26 @@ from fastapi import (  # مكونات FastAPI الأساسية لبناء مسا
     Response,  # إرجاع رد نصي (text/plain لـ Meta) أو XML فارغ (application/xml لـ Twilio)
     status,  # أكواد HTTP القياسية
 )  # نهاية استيراد مكونات FastAPI
-from pydantic import BaseModel, Field, ValidationError  # تعريف نموذج رد موثق والتقاط أخطاء بنية payload
+from pydantic import (  # تعريف نموذج رد موثق والتقاط أخطاء بنية payload
+    BaseModel,
+    Field,
+    ValidationError,
+)
 
-from app.api.dependencies import ServiceContainer, get_container  # صندوق الخدمات المشتركة (whatsapp_service) ودالة جلبه
+from app.api.dependencies import (  # صندوق الخدمات المشتركة (whatsapp_service) ودالة جلبه
+    ServiceContainer,
+    get_container,
+)
 from app.core.config import get_settings  # جلب إعدادات التشفير والمصادقة وبيئة التشغيل
-from app.core.exceptions import NahdiRAGError  # الكلاس الأب لأخطاء المنصة للتمييز بين الأخطاء المتوقعة وغير المتوقعة في الخلفية
+from app.core.exceptions import (
+    NahdiRAGError,  # الكلاس الأب لأخطاء المنصة للتمييز بين الأخطاء المتوقعة وغير المتوقعة في الخلفية
+)
 from app.core.logging import get_logger  # المسجّل المنظم (JSON + request_id + فلتر إخفاء الأسرار)
 from app.core.security import verify_meta_webhook_signature  # دالة التحقق من توقيع Meta HMAC-SHA256
-from app.schemas.whatsapp import MetaWebhookPayload, WhatsAppInboundMessage  # نماذج التحقق لرسائل Meta وTwilio
+from app.schemas.whatsapp import (  # نماذج التحقق لرسائل Meta وTwilio
+    MetaWebhookPayload,
+    WhatsAppInboundMessage,
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.api.v1.whatsapp)
 router = APIRouter(prefix="/whatsapp", tags=["WhatsApp Integration"])  # إزالة رقم الهاتف من وسم Swagger لحماية الخصوصية

@@ -1,10 +1,14 @@
 # توثيق الملف ويجب وضعه قبل __future__ ليُحفظ في __doc__
 
 from __future__ import annotations  # تأجيل تقييم أنواع البيانات لدعم بايثون 3.11+ بسلاسة
+
 import logging  # logging helper structlog
 import re  # regex لاكتشاف الأسرار داخل النصوص
 import sys  # للوصول إلى sys.stdout كي تطبع الحاوية السجلات مباشرة لـ Docker
-from collections.abc import Mapping, MutableMapping  # أنواع القواميس للقراءة والتعديل في دوال الإخفاء
+from collections.abc import (  # أنواع القواميس للقراءة والتعديل في دوال الإخفاء
+    Mapping,
+    MutableMapping,
+)
 from typing import Any, cast  # Any للقيم الديناميكية وcast لتصريح نوع الإرجاع لـ mypy
 
 import structlog  # مكتبة السجلات المنظمة التي تحول كل حدث إلى سطر JSON واحد

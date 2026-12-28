@@ -46,7 +46,9 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لإدارة القفل الآمن للاتصال (Lock) وفرض مهل زمنية (wait_for) تمنع تعليق الـ Event Loop
 import hashlib  # لتوليد مفاتيح Redis آمنة ومشفرة بـ SHA-256 خالية من الـ PII وحقن المفاتيح
@@ -58,7 +60,9 @@ from redis.asyncio import Redis  # عميل Redis الرسمي غير المتز
 
 from app.core.config import get_settings  # جلب رابط Redis ومدد انتهاء الذاكرة (TTL) والكاش
 from app.core.logging import get_logger  # المسجّل المنظم (JSON + request_id + فلتر إخفاء الأسرار)
-from app.core.security import hash_sensitive_identifier  # توليد بصمة قصيرة وآمنة للمعرفات في اللوجات بدون تسريب أرقام هواتف
+from app.core.security import (
+    hash_sensitive_identifier,  # توليد بصمة قصيرة وآمنة للمعرفات في اللوجات بدون تسريب أرقام هواتف
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.memory.redis_client)
 

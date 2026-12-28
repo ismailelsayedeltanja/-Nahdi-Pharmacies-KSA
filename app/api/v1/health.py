@@ -30,20 +30,41 @@
 ==============================================================================
 """  # شرح معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق مع بايثون 3.11+
+)
 
 import asyncio  # لتشغيل فحوصات الـ 3 قواعد بالتوازي (gather) ووضع مهلة زمنية لكل فحص (wait_for)
 import time  # لقياس سرعة استجابة كل قاعدة بيانات بالمللي ثانية بدقة عالية
 from collections.abc import Awaitable  # نوع المعامل غير المتزامن اللي بنمرره لدالة الفحص الآمنة
-from datetime import UTC, datetime  # لتوليد توقيت الفحص الموحد بتوقيت UTC (مدعوم رسمياً من بايثون 3.11)
-from typing import Annotated, Literal  # Annotated لصيغة Depends الحديثة، وLiteral لحصر القيم النصية المسموحة
+from datetime import (  # لتوليد توقيت الفحص الموحد بتوقيت UTC (مدعوم رسمياً من بايثون 3.11)
+    UTC,
+    datetime,
+)
+from typing import (  # Annotated لصيغة Depends الحديثة، وLiteral لحصر القيم النصية المسموحة
+    Annotated,
+    Literal,
+)
 
-from fastapi import APIRouter, Depends, Response, status  # أدوات بناء المسارات وحقن الخدمات وضبط كود HTTP
-from pydantic import BaseModel, Field  # تعريف نماذج رد منظمة ومحققة الأنواع تظهر باحترافية في Swagger
+from fastapi import (  # أدوات بناء المسارات وحقن الخدمات وضبط كود HTTP
+    APIRouter,
+    Depends,
+    Response,
+    status,
+)
+from pydantic import (  # تعريف نماذج رد منظمة ومحققة الأنواع تظهر باحترافية في Swagger
+    BaseModel,
+    Field,
+)
 
-from app.api.dependencies import ServiceContainer, get_container  # صندوق الخدمات المشتركة (Qdrant وRedis) ودالة جلبه
+from app.api.dependencies import (  # صندوق الخدمات المشتركة (Qdrant وRedis) ودالة جلبه
+    ServiceContainer,
+    get_container,
+)
 from app.core.config import get_settings  # جلب الإعدادات الموثقة (اسم الخدمة وهل الواتساب مضبوط)
-from app.core.logging import get_logger  # المسجّل المنظم لتسجيل سبب فشل أي خدمة داخلياً بدون فضحه للعميل
+from app.core.logging import (
+    get_logger,  # المسجّل المنظم لتسجيل سبب فشل أي خدمة داخلياً بدون فضحه للعميل
+)
 from app.db.session import check_database_health  # دالة فحص PostgreSQL الخفيفة (SELECT 1)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.api.v1.health)

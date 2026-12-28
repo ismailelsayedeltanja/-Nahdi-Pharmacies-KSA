@@ -48,13 +48,24 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import re  # لتجميع التعبيرات النمطية مسبقاً وفحص الطوارئ وحقن البرومبت وحدود الكلمات
 
-from app.core.logging import get_logger  # المسجّل المنظم لتسجيل تفعيل الـ Guardrails بدون طباعة نص العميل الطبي
-from app.rag.dialect_engine import normalize_arabic_text  # توحيد النص العربي وإزالة التشكيل والكشيدة والمحارف الخفية
-from app.schemas.chat import ArabicDialect, DialectProfile, GuardrailDecision, SupportedLanguage  # نماذج القرار واللغة واللهجة
+from app.core.logging import (
+    get_logger,  # المسجّل المنظم لتسجيل تفعيل الـ Guardrails بدون طباعة نص العميل الطبي
+)
+from app.rag.dialect_engine import (
+    normalize_arabic_text,  # توحيد النص العربي وإزالة التشكيل والكشيدة والمحارف الخفية
+)
+from app.schemas.chat import (  # نماذج القرار واللغة واللهجة
+    ArabicDialect,
+    DialectProfile,
+    GuardrailDecision,
+    SupportedLanguage,
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.rag.guardrails)
 

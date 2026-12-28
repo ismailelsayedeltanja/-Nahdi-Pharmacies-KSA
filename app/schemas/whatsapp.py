@@ -34,14 +34,26 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import re  # للتعبيرات النمطية الصارمة لفحص معرف الرسالة والتوقيت وتنظيف محارف التحكم
-from typing import Any, Literal  # Any لبنية JSON المتداخلة من Meta، وLiteral لحصر أسماء المزودين المعتمدين فقط
+from typing import (  # Any لبنية JSON المتداخلة من Meta، وLiteral لحصر أسماء المزودين المعتمدين فقط
+    Any,
+    Literal,
+)
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator  # أدوات Pydantic v2 لبناء وتأمين وفحص النماذج
+from pydantic import (  # أدوات Pydantic v2 لبناء وتأمين وفحص النماذج
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+)
 
-from app.core.security import normalize_phone_number  # دالة توحيد أرقام الهواتف المصرية/السعودية لصيغة E.164 الآمنة
+from app.core.security import (
+    normalize_phone_number,  # دالة توحيد أرقام الهواتف المصرية/السعودية لصيغة E.164 الآمنة
+)
 
 _MAX_WHATSAPP_TEXT_CHARS = 4096  # السقف الرسمي لرسايل واتساب وحماية لسياق Groq وتكلفة التوكنات ومنع DoS
 _MAX_META_ENTRIES = 50  # سقف عدد عناصر entry في إشعار Meta الواحد لحماية الرام وقائمة المهام الخلفية

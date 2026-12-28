@@ -47,7 +47,9 @@ Qdrant وبين Groq — بعد ما Qdrant يرجّع مثلاً 10 أو 15 ق�
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لتشغيل الـ Cross-Encoder الثقيل في خيط جانبي (to_thread) بمهلة أمان بدون تجميد FastAPI
 import math  # لحساب دالة Sigmoid المستقرة عددياً والتحقق من محدودية الأرقام (isfinite)
@@ -56,9 +58,13 @@ import threading  # قفل خيوط حقيقي يحمي التحميل الكس�
 import time  # قياس زمن إعادة الترتيب بالمللي ثانية للوحة المراقبة (Observability)
 from typing import Any  # نوع مرن لمرجع نموذج FastEmbed TextCrossEncoder المحمّل كسولاً
 
-from app.core.config import get_settings  # جلب إعدادات تفعيل واسم نموذج الـ Reranker وسقف Top-K والعتبة الدنيا
+from app.core.config import (
+    get_settings,  # جلب إعدادات تفعيل واسم نموذج الـ Reranker وسقف Top-K والعتبة الدنيا
+)
 from app.core.logging import get_logger  # المسجّل المنظم (JSON + request_id + فلتر إخفاء الأسرار)
-from app.rag.dialect_engine import normalize_arabic_text  # التطبيع العربي الموحد (يزيل التشكيل والكشيدة والمحارف الخفية)
+from app.rag.dialect_engine import (
+    normalize_arabic_text,  # التطبيع العربي الموحد (يزيل التشكيل والكشيدة والمحارف الخفية)
+)
 from app.schemas.chat import SourceCitation  # نموذج القطعة المصدرية الموثقة العائدة من Qdrant
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.rag.reranker)
@@ -138,7 +144,9 @@ class DocumentReranker:  # المحرك المركزي لإعادة ترتيب �
                 return  # خيط آخر أكمل المحاولة بالفعل
             started_at = time.perf_counter()  # قياس زمن تحميل نموذج إعادة الترتيب بالمللي ثانية
             try:  # محاولة استيراد وتحميل نموذج Cross-Encoder
-                from fastembed.rerank.cross_encoder import TextCrossEncoder  # استيراد كسول لتسريع إقلاع FastAPI والاختبارات
+                from fastembed.rerank.cross_encoder import (
+                    TextCrossEncoder,  # استيراد كسول لتسريع إقلاع FastAPI والاختبارات
+                )
 
                 logger.info(  # تسجيل بدء التحميل باسم النموذج المضبوط
                     "loading_cross_encoder_reranker",  # اسم الحدث

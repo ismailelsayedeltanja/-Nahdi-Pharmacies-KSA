@@ -38,16 +38,30 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import re  # للتعبيرات النمطية الصارمة لتنظيف محارف التحكم وفحص صيغة الجلسة والقناة والتصنيف
-from datetime import UTC, datetime  # UTC لتوقيت موحّد مع منطقة زمنية بديل آمن لـ datetime.utcnow المهجورة
-from enum import StrEnum  # الصيغة الحديثة من Enum في بايثون 3.11+ التي تتصرف كنص صافي مباشرة في JSON واللوجات
+from datetime import (  # UTC لتوقيت موحّد مع منطقة زمنية بديل آمن لـ datetime.utcnow المهجورة
+    UTC,
+    datetime,
+)
+from enum import (
+    StrEnum,  # الصيغة الحديثة من Enum في بايثون 3.11+ التي تتصرف كنص صافي مباشرة في JSON واللوجات
+)
 from typing import Any  # نوع مرن لقيم metadata الديناميكية القادمة من مستندات Qdrant
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator  # أدوات Pydantic v2 لبناء وتأمين وفحص النماذج
+from pydantic import (  # أدوات Pydantic v2 لبناء وتأمين وفحص النماذج
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+)
 
-from app.core.security import normalize_phone_number  # دالة توحيد أرقام الهواتف المصرية/السعودية لصيغة E.164 القياسية
+from app.core.security import (
+    normalize_phone_number,  # دالة توحيد أرقام الهواتف المصرية/السعودية لصيغة E.164 القياسية
+)
 
 _SESSION_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:@+-]{2,128}$")  # نمط آمن لمعرف الجلسة مطابق لـ memory.py وعمود DB ويمنع حقن Redis
 _CHANNEL_PATTERN = re.compile(r"^[a-z0-9_-]{2,32}$")  # نمط آمن لاسم القناة مطابق لعمود String(32) في models.py

@@ -23,13 +23,17 @@
  أو `Depends(get_db_session)` لحفظ وقراءة تاريخ المحادثات والملخصات.
 """  # وصف شامل لوظيفة الملف وربطه بباقي المشروع (محفوظ رسمياً في __doc__)
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق مع بايثون 3.11+
+)
 
 import asyncio  # نستخدمه هنا لوضع مهلة زمنية (wait_for) لفحص صحة قاعدة البيانات علشان ميعلّقش
 from collections.abc import AsyncGenerator  # نوع الإرجاع الصحيح لدالة async def اللي جواها yield
 from typing import Any  # نوع مرن لقاموس إعدادات إنشاء المحرك (engine_kwargs)
 
-from sqlalchemy import text  # تغليف استعلام SQL النصي الخام ("SELECT 1") بشكل آمن يفهمه SQLAlchemy 2.0
+from sqlalchemy import (
+    text,  # تغليف استعلام SQL النصي الخام ("SELECT 1") بشكل آمن يفهمه SQLAlchemy 2.0
+)
 from sqlalchemy.ext.asyncio import (  # أدوات SQLAlchemy 2.0 الخاصة بالتعامل غير المتزامن (async/await)
     AsyncEngine,  # الكلاس اللي بيدير "جراج الاتصالات" (Connection Pool) مع قاعدة البيانات
     AsyncSession,  # الجلسة المؤقتة اللي بننفذ جواها استعلامات طلب واحد بس (قراءة/كتابة/Rollback)
@@ -39,7 +43,9 @@ from sqlalchemy.ext.asyncio import (  # أدوات SQLAlchemy 2.0 الخاصة �
 
 from app.core.config import get_settings  # جلب نسخة الإعدادات الواحدة (database_url وبيئة التشغيل)
 from app.core.logging import get_logger  # جلب المسجّل المنظّم لتسجيل أعطال الصحة أو إغلاق الاتصالات
-from app.db.models import Base  # الكلاس الأب لكل جداول المشروع؛ متخزن جواه خريطة الجداول (Base.metadata)
+from app.db.models import (
+    Base,  # الكلاس الأب لكل جداول المشروع؛ متخزن جواه خريطة الجداول (Base.metadata)
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.db.session)
 

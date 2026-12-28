@@ -41,10 +41,15 @@ Observability)" بتاعة منصة صيدليات النهدي بالكامل �
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import os  # لقراءة متغير البيئة PROMETHEUS_MULTIPROC_DIR عند تشغيل عدة Workers في الإنتاج
-from typing import Any, Literal  # نوع مرن لقراءة القاموس الداخلي لـ CollectorRegistry بأمان أمام mypy
+from typing import (  # نوع مرن لقراءة القاموس الداخلي لـ CollectorRegistry بأمان أمام mypy
+    Any,
+    Literal,
+)
 
 from prometheus_client import (  # أدوات Prometheus الرسمية لبايثون (العدادات، الهيستوجرام، السجل، والتصدير متعدد العمليات)
     CONTENT_TYPE_LATEST,  # ترويسة Content-Type القياسية التي يتوقعها سيرفر Prometheus في مسار /metrics
@@ -148,7 +153,7 @@ def sanitize_metric_label(value: str | None, allowed: frozenset[str], default: s
 
 def export_prometheus_metrics() -> tuple[bytes, str]:  # دالة تصدير جاهزة لمسار /metrics تدعم تلقائياً وضع العملية الواحدة وتعدد العمليات
     """Serialize metrics in Prometheus exposition format, automatically aggregating multiprocess workers."""  # وصف الدالة
-    multiproc_dir = os.environ.get("PROMETHEUS_MULTIPROC_DIR") or os.environ.get("prometheus_multiproc_dir")  # فحص متغير تعدد العمليات الرسمي
+    multiproc_dir = os.environ.get("PROMETHEUS_MULTIPROC_DIR")  # فحص متغير تعدد العمليات الرسمي
     if multiproc_dir and os.path.isdir(multiproc_dir):  # في الإنتاج مع عدة Workers ننشئ سجل جديد لكل سحب لمنع تكرار المقاييس
         registry = CollectorRegistry()  # سجل طازج معزول لكل طلب /metrics
         multiprocess.MultiProcessCollector(registry, path=multiproc_dir)  # تجميع ملفات مقاييس كل الـ Workers

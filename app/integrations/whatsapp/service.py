@@ -48,31 +48,53 @@ Meta Cloud API أو رسايل Twilio بعد ما تعدّي من بوابة ا�
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لمحدّد التزامن (Semaphore) وفرض المهل الزمنية (wait_for) على الـ RAG وإرسال رسائل واتساب
 import inspect  # للتحقق هل مزود الواتساب يوفّر دالة close() غير متزامنة وقت إيقاف السيرفر
 from typing import Any  # نوع مرن لفحص القواميس المتداخلة القادمة من Meta قبل الوصول لحقولها
 
-from pydantic import ValidationError  # لعزل أي رسالة فردية تالفة داخل دفعة Meta بدون تعطيل باقي رسائل الدفعة
+from pydantic import (
+    ValidationError,  # لعزل أي رسالة فردية تالفة داخل دفعة Meta بدون تعطيل باقي رسائل الدفعة
+)
 
 from app.core.config import get_settings  # جلب اسم مزود الواتساب المفعّل وإعدادات الخدمة
-from app.core.exceptions import RateLimitExceededError  # تمييز حالة تجاوز حد الطلبات (429) عن الأعطال التقنية في المقاييس واللوجات
+from app.core.exceptions import (
+    RateLimitExceededError,  # تمييز حالة تجاوز حد الطلبات (429) عن الأعطال التقنية في المقاييس واللوجات
+)
 from app.core.logging import get_logger  # المسجّل المنظم (JSON + request_id + فلتر إخفاء الأسرار)
 from app.core.metrics import (  # عدّاد رسائل واتساب وقائمة المزودين المسموحة لمنع انفجار التعدد في Prometheus
     ALLOWED_WHATSAPP_PROVIDERS,  # القائمة الثابتة ("meta", "twilio", "other")
     WHATSAPP_MESSAGES_TOTAL,  # عدّاد الرسائل الواردة والصادرة وحالتها
     sanitize_metric_label,  # دالة قفل قيمة الـ Label على القائمة المسموحة فقط
 )  # نهاية استيراد مقاييس المراقبة
-from app.core.security import hash_sensitive_identifier, normalize_phone_number  # تجهيل الأرقام للوج وتوحيدها لصيغة E.164
+from app.core.security import (  # تجهيل الأرقام للوج وتوحيدها لصيغة E.164
+    hash_sensitive_identifier,
+    normalize_phone_number,
+)
 from app.db.session import get_session_factory  # مصنع جلسات PostgreSQL المعزولة لكل مهمة خلفية
-from app.integrations.whatsapp.base import WhatsAppProvider  # الواجهة القياسية لمزودي الواتساب (Meta / Twilio)
-from app.integrations.whatsapp.meta_cloud import MetaWhatsAppCloudProvider  # مزود Meta WhatsApp Cloud API الرسمي
-from app.integrations.whatsapp.twilio_provider import TwilioWhatsAppProvider  # مزود Twilio WhatsApp API
-from app.memory.redis_client import RedisMemoryClient  # عميل Redis لمنع تكرار رسائل الـ Webhook ذرياً (SET NX)
-from app.rag.pipeline import AdvancedRAGPipeline  # المايسترو الرئيسي لمعالجة سؤال العميل وإنتاج الإجابة
+from app.integrations.whatsapp.base import (
+    WhatsAppProvider,  # الواجهة القياسية لمزودي الواتساب (Meta / Twilio)
+)
+from app.integrations.whatsapp.meta_cloud import (
+    MetaWhatsAppCloudProvider,  # مزود Meta WhatsApp Cloud API الرسمي
+)
+from app.integrations.whatsapp.twilio_provider import (
+    TwilioWhatsAppProvider,  # مزود Twilio WhatsApp API
+)
+from app.memory.redis_client import (
+    RedisMemoryClient,  # عميل Redis لمنع تكرار رسائل الـ Webhook ذرياً (SET NX)
+)
+from app.rag.pipeline import (
+    AdvancedRAGPipeline,  # المايسترو الرئيسي لمعالجة سؤال العميل وإنتاج الإجابة
+)
 from app.schemas.chat import ChatRequest  # نموذج طلب الشات المحقّق الممرّر لخط الـ RAG
-from app.schemas.whatsapp import MetaWebhookPayload, WhatsAppInboundMessage  # نماذج إشعار Meta والرسالة الموحدة
+from app.schemas.whatsapp import (  # نماذج إشعار Meta والرسالة الموحدة
+    MetaWebhookPayload,
+    WhatsAppInboundMessage,
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.integrations.whatsapp.service)
 

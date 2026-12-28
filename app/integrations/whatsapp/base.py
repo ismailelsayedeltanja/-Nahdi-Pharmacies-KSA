@@ -30,11 +30,21 @@ Twilio (أو أي مزود جديد مستقبلاً) بنفس الكود بال
 ==============================================================================
 """  # وصف معماري شامل لدور الملف في طبقة تكامل واتساب محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
-from abc import ABC, abstractmethod  # أدوات بايثون القياسية لتعريف واجهة استراتيجية مجرّدة (Abstract Base Class)
-from types import TracebackType  # نوع مسار الاستثناء القياسي لدالة __aexit__ المتوافقة تماماً مع mypy الصارم
-from typing import Any, Self  # Any لمرونة استجابات JSON من Meta/Twilio، وSelf (بايثون 3.11+) لإرجاع نفس نوع المزود في __aenter__
+from abc import (  # أدوات بايثون القياسية لتعريف واجهة استراتيجية مجرّدة (Abstract Base Class)
+    ABC,
+    abstractmethod,
+)
+from types import (
+    TracebackType,  # نوع مسار الاستثناء القياسي لدالة __aexit__ المتوافقة تماماً مع mypy الصارم
+)
+from typing import (  # Any لمرونة استجابات JSON من Meta/Twilio، وSelf (بايثون 3.11+) لإرجاع نفس نوع المزود في __aenter__
+    Any,
+    Self,
+)
 
 
 class WhatsAppProvider(ABC):  # العقد المجرّد الموحّد الذي يجب على كل مزود واتساب (Meta أو Twilio أو Mock) تطبيقه

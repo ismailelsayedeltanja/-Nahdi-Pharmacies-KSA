@@ -47,7 +47,9 @@ Rewriting & Multi-Query Expansion) قبل مرحلة الاسترجاع من Qdr
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لفرض مهلة زمنية صارمة (wait_for) تمنع تعطيل خط الـ RAG لو تأخر نموذج إعادة الصياغة
 import json  # لتحليل مخرجات JSON الصارمة العائدة من النموذج السريع
@@ -55,10 +57,18 @@ import re  # لتنظيف محارف التحكم والأسطر الجديدة 
 import time  # لقياس زمن إعادة الصياغة بالمللي ثانية للوحة المراقبة (Observability)
 from typing import Any  # نوع مرن لفحص القيم القادمة من json.loads قبل قبولها
 
-from app.core.config import get_settings  # جلب أعلام تفعيل إعادة الصياغة وتوسيع الاستعلامات واسم النموذج السريع
-from app.core.logging import get_logger  # المسجّل المنظم لتسجيل القياسات والأعطال بدون طباعة نصوص طبية
-from app.rag.groq_client import GroqLLMClient  # عميل Groq المرن والمزود بقاطع دائرة وتسلسل نماذج احتياطي
-from app.schemas.memory import ConversationTurnSchema  # نموذج أدوار المحادثة الأخيرة القادمة من الذاكرة الهرمية
+from app.core.config import (
+    get_settings,  # جلب أعلام تفعيل إعادة الصياغة وتوسيع الاستعلامات واسم النموذج السريع
+)
+from app.core.logging import (
+    get_logger,  # المسجّل المنظم لتسجيل القياسات والأعطال بدون طباعة نصوص طبية
+)
+from app.rag.groq_client import (
+    GroqLLMClient,  # عميل Groq المرن والمزود بقاطع دائرة وتسلسل نماذج احتياطي
+)
+from app.schemas.memory import (
+    ConversationTurnSchema,  # نموذج أدوار المحادثة الأخيرة القادمة من الذاكرة الهرمية
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.rag.query_transformer)
 

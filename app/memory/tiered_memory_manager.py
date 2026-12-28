@@ -43,26 +43,52 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لفرض مهلة زمنية (wait_for) على استدعاء التلخيص عبر Groq لمنع تعليق المعالجة
 import math  # للتحقق من أن latency_ms رقم محدود وسليم (ليست NaN أو Infinity) قبل حفظه في PostgreSQL
 import re  # لتنظيف النصوص والمعرفات من محارف التحكم والـ Null Bytes قبل الكتابة في قاعدة البيانات
-from collections.abc import Awaitable, Callable  # تعريف نوع دالة التلخيص غير المتزامنة (SummarizerFn)
-from datetime import UTC, datetime  # توقيت UTC الموحّد المتوافق مع بايثون 3.11+ وأعمدة DateTime(timezone=True)
-from typing import Any  # نوع مرن لتمرير البيانات المصادق عليها لنماذج Pydantic
+from collections.abc import (  # تعريف نوع دالة التلخيص غير المتزامنة (SummarizerFn)
+    Awaitable,
+    Callable,
+)
+from datetime import (  # توقيت UTC الموحّد المتوافق مع بايثون 3.11+ وأعمدة DateTime(timezone=True)
+    UTC,
+    datetime,
+)
 
 from pydantic import ValidationError  # لعزل أي عنصر تالف داخل كاش Redis بدون إسقاط قراءة الذاكرة
-from sqlalchemy import delete, select, update  # أوامر ORM القياسية للبحث والحذف وتحديث عمود الملخص بذرية
-from sqlalchemy.exc import IntegrityError  # لالتقاط سباق الإنشاء المتزامن (UniqueViolation) ومعالجته عبر Savepoint
-from sqlalchemy.ext.asyncio import AsyncSession  # نوع جلسة PostgreSQL غير المتزامنة المحقونة في كل طلب
+from sqlalchemy import (  # أوامر ORM القياسية للبحث والحذف وتحديث عمود الملخص بذرية
+    delete,
+    select,
+    update,
+)
+from sqlalchemy.exc import (
+    IntegrityError,  # لالتقاط سباق الإنشاء المتزامن (UniqueViolation) ومعالجته عبر Savepoint
+)
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,  # نوع جلسة PostgreSQL غير المتزامنة المحقونة في كل طلب
+)
 
 from app.core.config import get_settings  # جلب إعدادات حجم نافذة L1 وعتبة إطلاق التلخيص التراكمي
 from app.core.logging import get_logger  # المسجّل المنظّم (JSON + request_id + فلتر إخفاء الأسرار)
-from app.core.security import hash_sensitive_identifier, normalize_phone_number  # تجهيل المعرفات للوج وتوحيد أرقام E.164
-from app.db.models import AuditLog, ConversationMessage, ConversationSession, UserProfile  # الجداول الأربعة في PostgreSQL
+from app.core.security import (  # تجهيل المعرفات للوج وتوحيد أرقام E.164
+    hash_sensitive_identifier,
+    normalize_phone_number,
+)
+from app.db.models import (  # الجداول الأربعة في PostgreSQL
+    AuditLog,
+    ConversationMessage,
+    ConversationSession,
+    UserProfile,
+)
 from app.memory.redis_client import RedisMemoryClient  # عميل الطبقة الأولى L1 السريعة في Redis
-from app.schemas.memory import ConversationTurnSchema, SessionMemoryResponse  # نماذج Pydantic للتحقق والتسلسل
+from app.schemas.memory import (  # نماذج Pydantic للتحقق والتسلسل
+    ConversationTurnSchema,
+    SessionMemoryResponse,
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.memory.tiered_memory_manager)
 

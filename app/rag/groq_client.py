@@ -56,7 +56,9 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لمحدّد التزامن (Semaphore) وفرض المهل الزمنية (wait_for) ومعالجة إلغاء الطلبات (CancelledError)
 import json  # للتحقق الصارم من سلامة مخرجات JSON في وضع json_mode قبل إرجاعها لـ query_transformer
@@ -80,10 +82,16 @@ from tenacity import (  # مكتبة إعادة المحاولة الموثوق�
     wait_random_exponential,  # انتظار أسي مع عشوائية (Jitter) بين المحاولات لتخفيف الضغط على Groq
 )  # نهاية استيرادات tenacity
 
-from app.core.config import get_settings  # جلب مفتاح وأسماء نماذج ومهل وحدود توكنات Groq وبيئة التشغيل
-from app.core.exceptions import LLMGenerationError  # خطأ الدومين الموحّد (كود 502) الذي يفصل الرسالة الآمنة عن التفاصيل الداخلية
+from app.core.config import (
+    get_settings,  # جلب مفتاح وأسماء نماذج ومهل وحدود توكنات Groq وبيئة التشغيل
+)
+from app.core.exceptions import (
+    LLMGenerationError,  # خطأ الدومين الموحّد (كود 502) الذي يفصل الرسالة الآمنة عن التفاصيل الداخلية
+)
 from app.core.logging import get_logger  # المسجّل المنظم (JSON + request_id + فلتر إخفاء الأسرار)
-from app.rag.dialect_engine import sanitize_customer_response  # طبقة تنظيف الردود الموحدة ضد XSS ووسوم XML والإيموجي ومحارف التحكم
+from app.rag.dialect_engine import (
+    sanitize_customer_response,  # طبقة تنظيف الردود الموحدة ضد XSS ووسوم XML والإيموجي ومحارف التحكم
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.rag.llm_client)
 

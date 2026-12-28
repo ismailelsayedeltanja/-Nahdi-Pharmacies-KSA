@@ -1,4 +1,4 @@
-﻿"""
+"""
 ==============================================================================
 الصورة الكبيرة في سطر واحد:
 ملف `streamlit_app/app.py` ده هو "واجهة الويب التفاعلية الهادئة" بتاعة مساعد
@@ -64,7 +64,9 @@ from uuid import uuid4  # توليد معرف جلسة فريد للربط مع 
 import requests  # إرسال طلبات HTTP واستقبال البث اللحظي (stream=True) من FastAPI
 import streamlit as st  # بناء الواجهة البسيطة السلسة
 from requests.adapters import HTTPAdapter  # تجميع اتصالات TCP (Connection Pooling) لتسريع الردود
-from urllib3.util.retry import Retry  # إعادة المحاولة التلقائية الآمنة عند أخطاء الشبكة المؤقتة لطلبات GET فقط
+from urllib3.util.retry import (
+    Retry,  # إعادة المحاولة التلقائية الآمنة عند أخطاء الشبكة المؤقتة لطلبات GET فقط
+)
 
 
 def _resolve_api_base_url() -> str:  # قراءة والتحقق من رابط خادم FastAPI الأساسي من متغيرات البيئة بأمان
@@ -705,27 +707,26 @@ attached_photo: Any = None  # صورة دواء اختيارية لـ Vision
 attached_doc: Any = None  # مستند اختياري مرفق بالسؤال
 st.markdown('<div class="composer-anchor"></div>', unsafe_allow_html=True)  # تثبيت زر (+) يسار صندوق الكتابة
 c_plus, c_inp = st.columns([0.7, 11.3], vertical_alignment="center")  # صف الإدخال
-with c_plus:  # قائمة المرفقات البسيطة
-    with st.popover("+", use_container_width=False):  # نافذة منبثقة خفيفة
-        att_type = st.radio(  # اختيار نوع المرفق
-            "Attach",
-            ["photo", "file"],
-            format_func=lambda x: "Photo" if x == "photo" else "PDF / Text",
-            horizontal=True,
-            key=f"t_{st.session_state.attach_key}",
+with c_plus, st.popover("+", use_container_width=False):  # قائمة المرفقات البسيطة
+    att_type = st.radio(  # اختيار نوع المرفق
+        "Attach",
+        ["photo", "file"],
+        format_func=lambda x: "Photo" if x == "photo" else "PDF / Text",
+        horizontal=True,
+        key=f"t_{st.session_state.attach_key}",
+    )
+    if att_type == "photo":  # رفع صورة دواء لـ Vision
+        attached_photo = st.file_uploader(
+            "Photo",
+            type=["jpg", "jpeg", "png", "webp"],
+            key=f"p_{st.session_state.attach_key}",
         )
-        if att_type == "photo":  # رفع صورة دواء لـ Vision
-            attached_photo = st.file_uploader(
-                "Photo",
-                type=["jpg", "jpeg", "png", "webp"],
-                key=f"p_{st.session_state.attach_key}",
-            )
-        else:  # رفع ملف PDF أو نصي سريع داخل الشات
-            attached_doc = st.file_uploader(
-                "File",
-                type=["pdf", "txt", "md", "json", "csv"],
-                key=f"f_{st.session_state.attach_key}",
-            )
+    else:  # رفع ملف PDF أو نصي سريع داخل الشات
+        attached_doc = st.file_uploader(
+            "File",
+            type=["pdf", "txt", "md", "json", "csv"],
+            key=f"f_{st.session_state.attach_key}",
+        )
 
 with c_inp:  # صندوق كتابة الرسالة
     prompt = st.chat_input(T["chat_placeholder"])  # إدخال السؤال

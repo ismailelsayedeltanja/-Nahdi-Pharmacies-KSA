@@ -42,20 +42,31 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لترحيل الـ Embedding لخيط جانبي (to_thread)، وتشغيل الاستعلامات بالتوازي، وفرض المهل والأقفال
 import math  # للتحقق من محدودية درجات التطابق ومنع تسرب NaN/Infinity لنماذج Pydantic وJSON
 import re  # للتحقق الصارم من فلتر التصنيف category_filter قبل إرساله لـ Qdrant
 from typing import Any  # نوع مرن لقواميس الـ payload والبيانات الوصفية المسترجعة من Qdrant
 
-from qdrant_client import AsyncQdrantClient, models  # العميل الرسمي غير المتزامن ونماذج استعلامات وفهارس Qdrant
+from qdrant_client import (  # العميل الرسمي غير المتزامن ونماذج استعلامات وفهارس Qdrant
+    AsyncQdrantClient,
+    models,
+)
 
-from app.core.config import get_settings  # جلب رابط ومفتاح واسم المجموعة وأبعاد المتجهات وإعدادات البحث الهجين
-from app.core.exceptions import VectorStoreError  # خطأ الدومين الموحد (كود 503) الذي يفصل الرسالة الآمنة عن التفاصيل الداخلية
+from app.core.config import (
+    get_settings,  # جلب رابط ومفتاح واسم المجموعة وأبعاد المتجهات وإعدادات البحث الهجين
+)
+from app.core.exceptions import (
+    VectorStoreError,  # خطأ الدومين الموحد (كود 503) الذي يفصل الرسالة الآمنة عن التفاصيل الداخلية
+)
 from app.core.logging import get_logger  # المسجّل المنظم (JSON + request_id + فلتر إخفاء الأسرار)
 from app.rag.chunker import DocumentChunk  # هيكل الفقرة المقطّعة الجاهزة للفهرسة
-from app.rag.embeddings import HybridEmbeddingService  # خدمة توليد المتجهات الكثيفة (Dense) والمتناثرة (Sparse BM25)
+from app.rag.embeddings import (
+    HybridEmbeddingService,  # خدمة توليد المتجهات الكثيفة (Dense) والمتناثرة (Sparse BM25)
+)
 from app.schemas.chat import SourceCitation  # نموذج المصدر الموثق العائد لمحرك الـ RAG والواجهة
 from app.schemas.ingest import CollectionStatsResponse  # نموذج إحصائيات مجموعة Qdrant الحية
 

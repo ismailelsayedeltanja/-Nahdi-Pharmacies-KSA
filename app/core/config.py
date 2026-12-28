@@ -40,12 +40,21 @@ Pydantic v2، ويجمّدها (`frozen=True`) علشان مفيش أي كود �
 from __future__ import annotations  # تأجيل قراءة أنواع البيانات (Type Hints) لحد ما الملف كله يتحمّل
 
 import re  # للتحقق الصارم من صيغة اسم مجموعة Qdrant وإصدار Meta Graph API وقت الإقلاع
-from functools import lru_cache  # ذاكرة تخزين مؤقت في الرام لضمان قراءة .env مرة واحدة فقط (Singleton)
+from functools import (
+    lru_cache,  # ذاكرة تخزين مؤقت في الرام لضمان قراءة .env مرة واحدة فقط (Singleton)
+)
 from typing import Literal  # حصر القيم المسموحة بخيارات محددة فقط
 from urllib.parse import quote_plus  # تشفير اسم المستخدم وكلمة السر بأمان داخل رابط PostgreSQL
 
-from pydantic import Field, field_validator, model_validator  # أدوات التحقق والربط بين الحقول في Pydantic v2
-from pydantic_settings import BaseSettings, SettingsConfigDict  # قراءة القيم تلقائياً من متغيرات البيئة وملف .env
+from pydantic import (  # أدوات التحقق والربط بين الحقول في Pydantic v2
+    Field,
+    field_validator,
+    model_validator,
+)
+from pydantic_settings import (  # قراءة القيم تلقائياً من متغيرات البيئة وملف .env
+    BaseSettings,
+    SettingsConfigDict,
+)
 
 _INSECURE_MARKERS: frozenset[str] = frozenset(  # كلمات تدل على أن القيمة مجرد placeholder وليست سراً حقيقياً
     {"change-me", "change_me", "your_groq", "your-api-key", "nahdi_secure_password", "example", "replace_me"}
@@ -86,6 +95,10 @@ class Settings(BaseSettings):  # كلاس الإعدادات الرئيسي يق
     groq_temperature: float = Field(default=0.1, ge=0.0, le=1.5)  # درجة حرارة منخفضة لتقليل الهلوسة الطبية
     groq_max_tokens: int = Field(default=1024, ge=64, le=8192)  # السقف الأقصى لطول الإجابة المولّدة
     groq_timeout_seconds: int = Field(default=30, ge=5, le=120)  # مهلة انتظار رد Groq قبل إلغاء الطلب
+    groq_vision_model: str = "meta-llama/llama-4-scout-17b-16e-instruct"  # نموذج Groq لقراءة عبوات الأدوية بالصور
+    image_max_dimension: int = Field(default=1024, ge=256, le=2048)  # أقصى بُعد للصورة بعد التصغير لحماية الرام والتوكنات
+    image_webp_quality: int = Field(default=80, ge=40, le=95)  # جودة ضغط WebP للتوازن بين وضوح الكتابة وصغر الحجم
+    image_max_upload_mb: int = Field(default=10, ge=1, le=25)  # السقف الأقصى لحجم صورة الدواء المرفوعة بالميجابايت
 
     # --- Embeddings & Reranking ---
     embedding_provider: Literal["fastembed", "hash_fallback"] = "fastembed"  # مزود المتجهات (FastEmbed للإنتاج أو hash للاختبار المغلق)
@@ -261,9 +274,8 @@ class Settings(BaseSettings):  # كلاس الإعدادات الرئيسي يق
                     issues.append("META_WHATSAPP_APP_SECRET is empty; Meta webhook signatures will fail closed in production.")  # تحذير حرج
                 if not self.meta_whatsapp_access_token or not self.meta_whatsapp_phone_number_id:  # التحقق من بيانات الإرسال
                     issues.append("Meta WhatsApp send credentials (access token / phone number ID) are incomplete in production.")  # تحذير حرج
-            elif self.whatsapp_provider == "twilio":  # فحص جاهزية أمان Webhook وإرسال Twilio في الإنتاج
-                if not self.twilio_auth_token or not self.twilio_account_sid:  # التحقق من بيانات اعتماد Twilio
-                    issues.append("Twilio WhatsApp credentials (SID / auth token) are incomplete in production.")  # تحذير حرج
+            elif self.whatsapp_provider == "twilio" and (not self.twilio_auth_token or not self.twilio_account_sid):  # فحص جاهزية Twilio في الإنتاج
+                issues.append("Twilio WhatsApp credentials (SID / auth token) are incomplete in production.")  # تحذير حرج
 
         if not self.groq_api_key:  # تنبيه نقص مفتاح LLM الأساسي في أي بيئة
             issues.append("GROQ_API_KEY is empty; LLM chat responses will fail.")  # لن تعمل المحادثة بدونه

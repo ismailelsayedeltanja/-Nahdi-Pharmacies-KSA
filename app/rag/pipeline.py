@@ -53,19 +53,24 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لتشغيل إعادة الترتيب خارج الـ Event Loop بـ to_thread عند استخدام Mock متزامن
 import inspect  # للتحقق هل arerank_candidate_chunks دالة غير متزامنة فعلية قبل انتظارها (للتوافق مع الاختبارات)
 import time  # لقياس زمن كل مرحلة بدقة وتسجيلها في هيستوجرام Prometheus والرد النهائي
 from collections.abc import AsyncGenerator  # نوع مولّد البث غير المتزامن لـ stream_chat_request
-from typing import Any  # نوع مرن لفحص حمولات الكاش القادمة من Redis قبل قبولها
 
-from pydantic import ValidationError  # لعزل أي بيانات مصدر تالفة داخل كاش Redis والتحويل التلقائي لـ Cache Miss
+from pydantic import (
+    ValidationError,  # لعزل أي بيانات مصدر تالفة داخل كاش Redis والتحويل التلقائي لـ Cache Miss
+)
 from sqlalchemy.ext.asyncio import AsyncSession  # جلسة PostgreSQL غير المتزامنة المحقونة في كل طلب
 
 from app.core.config import get_settings  # جلب إعدادات حدود الطلبات وTop-K وأسماء نماذج Groq
-from app.core.exceptions import RateLimitExceededError  # خطأ 429 الموحّد عند تجاوز معدل الطلبات المسموح للجلسة
+from app.core.exceptions import (
+    RateLimitExceededError,  # خطأ 429 الموحّد عند تجاوز معدل الطلبات المسموح للجلسة
+)
 from app.core.logging import get_logger  # المسجّل المنظم (JSON + request_id + فلتر إخفاء الأسرار)
 from app.core.metrics import (  # مقاييس Prometheus للوحات المراقبة والتنبيهات في Grafana
     GUARDRAIL_TRIGGERS_TOTAL,  # عداد تفعيل حائط الصد (طوارئ طبية، حقن برومبت، منع تسريب مخرجات)
@@ -73,20 +78,35 @@ from app.core.metrics import (  # مقاييس Prometheus للوحات المر�
     RAG_REQUESTS_TOTAL,  # عداد إجمالي طلبات الشات حسب القناة واللغة واللهجة والحالة
     SEMANTIC_CACHE_EVENTS_TOTAL,  # عداد إصابات وإخفاقات كاش Redis (hit / miss)
 )  # نهاية استيراد مقاييس المراقبة
-from app.core.security import hash_sensitive_identifier  # تجهيل معرفات الجلسات في اللوجات لحماية خصوصية المرضى (PII)
+from app.core.security import (
+    hash_sensitive_identifier,  # تجهيل معرفات الجلسات في اللوجات لحماية خصوصية المرضى (PII)
+)
 from app.memory.redis_client import RedisMemoryClient  # عميل Redis للكاش السريع ومحدّد السرعة الذري
-from app.memory.tiered_memory_manager import TieredMemoryManager  # مدير الذاكرة الهرمية (L1 Redis + L2 PostgreSQL + AuditLog)
+from app.memory.tiered_memory_manager import (
+    TieredMemoryManager,  # مدير الذاكرة الهرمية (L1 Redis + L2 PostgreSQL + AuditLog)
+)
 from app.rag.dialect_engine import (  # محرك اللغة واللهجة وبناء البرومبت وتنظيف الردود
     build_nahdi_system_prompt,  # بناء System Prompt هرمي مؤمّن بوسوم XML حسب اللهجة والتنبيه الصيدلي
     detect_language_and_dialect,  # كشف اللغة واللهجة مع استمرارية الجلسة ومرجّح رقم الجوال
     normalize_arabic_text,  # تطبيع النص العربي لبناء مفاتيح كاش متسقة عبر اختلاف الهمزات والتشكيل
     sanitize_customer_response,  # طبقة التنظيف النهائية لإزالة HTML/XML والإيموجي ومحارف التحكم
 )  # نهاية استيرادات محرك اللهجة
-from app.rag.groq_client import GroqLLMClient  # عميل Groq المرن والمزود بقاطع الدائرة وتسلسل النماذج الاحتياطي
-from app.rag.guardrails import evaluate_input_guardrails, evaluate_output_guardrails  # فحص أمان المدخلات والمخرجات
-from app.rag.qdrant_store import QdrantHybridStore  # مخزن Qdrant للبحث الهجين (Dense + Sparse BM25 + RRF)
-from app.rag.query_transformer import rewrite_and_expand_query  # إعادة صياغة أسئلة المتابعة وتوسيع البحث ثنائي اللغة
-from app.rag.reranker import DocumentReranker  # محرك إعادة الترتيب وتنويع المصادر لرفع دقة الاسترجاع
+from app.rag.groq_client import (
+    GroqLLMClient,  # عميل Groq المرن والمزود بقاطع الدائرة وتسلسل النماذج الاحتياطي
+)
+from app.rag.guardrails import (  # فحص أمان المدخلات والمخرجات
+    evaluate_input_guardrails,
+    evaluate_output_guardrails,
+)
+from app.rag.qdrant_store import (
+    QdrantHybridStore,  # مخزن Qdrant للبحث الهجين (Dense + Sparse BM25 + RRF)
+)
+from app.rag.query_transformer import (
+    rewrite_and_expand_query,  # إعادة صياغة أسئلة المتابعة وتوسيع البحث ثنائي اللغة
+)
+from app.rag.reranker import (
+    DocumentReranker,  # محرك إعادة الترتيب وتنويع المصادر لرفع دقة الاسترجاع
+)
 from app.schemas.chat import (  # نماذج التحقق للطلب والرد واللهجة والمصادر وقرار الأمان
     ArabicDialect,  # تعداد اللهجات العربية المعتمدة
     ChatRequest,  # نموذج طلب الشات المحقّق
@@ -96,7 +116,10 @@ from app.schemas.chat import (  # نماذج التحقق للطلب والرد 
     SourceCitation,  # نموذج القطعة المصدرية الموثقة
     SupportedLanguage,  # تعداد اللغات المعتمدة
 )  # نهاية استيرادات نماذج الشات
-from app.schemas.memory import ConversationTurnSchema, SessionMemoryResponse  # نماذج أدوار الذاكرة وتقرير الجلسة
+from app.schemas.memory import (  # نماذج أدوار الذاكرة وتقرير الجلسة
+    ConversationTurnSchema,
+    SessionMemoryResponse,
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.rag.pipeline)
 

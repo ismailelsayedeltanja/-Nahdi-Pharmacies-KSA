@@ -43,12 +43,20 @@ Prompt Builder)" بتاع صيدليات النهدي — بيعمل 3 مهام 
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import re  # للتعبيرات النمطية المجمّعة مسبقاً لكشف اللغة واللهجة وتنظيف النصوص والردود
 
-from app.core.security import normalize_phone_number  # توحيد أرقام الجوال العربية/الدولية لصيغة E.164 في المرجّح الاحتياطي
-from app.schemas.chat import ArabicDialect, DialectProfile, SupportedLanguage  # نماذج وتعدادات اللغة واللهجة الموحدة
+from app.core.security import (
+    normalize_phone_number,  # توحيد أرقام الجوال العربية/الدولية لصيغة E.164 في المرجّح الاحتياطي
+)
+from app.schemas.chat import (  # نماذج وتعدادات اللغة واللهجة الموحدة
+    ArabicDialect,
+    DialectProfile,
+    SupportedLanguage,
+)
 
 _MAX_ANALYSIS_CHARS = 4000  # سقف طول النص المفحوص في كشف اللهجة لمنع استهلاك الـ CPU على مدخلات ضخمة (مطابق لـ ChatRequest)
 _MAX_MATCHED_SIGNALS = 5  # أقصى عدد إشارات دالة نرجعها في DialectProfile للوضوح والخفة

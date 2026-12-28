@@ -42,7 +42,9 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في طبقة تكامل واتساب محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import asyncio  # لقفل تهيئة عميل httpx بأمان تحت التزامن (Lock) وانتظار فترات إعادة المحاولة (sleep)
 import re  # للتحقق الصارم من صيغة Account SID وتنظيف محارف التحكم الخطرة من نص الرسالة
@@ -51,10 +53,17 @@ from typing import Any  # نوع مرن لاستجابات JSON العائدة �
 
 import httpx  # عميل HTTP غير المتزامن لإدارة Connection Pool وإرسال طلبات Twilio API
 
-from app.core.config import get_settings  # جلب إعدادات Twilio (Account SID، Auth Token، رقم From) وبيئة التشغيل
-from app.core.exceptions import WhatsAppDeliveryError  # خطأ الدومين الموحّد (كود 502) الذي يفصل الرسالة الآمنة عن التفاصيل الداخلية
+from app.core.config import (
+    get_settings,  # جلب إعدادات Twilio (Account SID، Auth Token، رقم From) وبيئة التشغيل
+)
+from app.core.exceptions import (
+    WhatsAppDeliveryError,  # خطأ الدومين الموحّد (كود 502) الذي يفصل الرسالة الآمنة عن التفاصيل الداخلية
+)
 from app.core.logging import get_logger  # المسجّل المنظم (JSON + request_id + فلتر إخفاء الأسرار)
-from app.core.security import hash_sensitive_identifier, normalize_phone_number  # تجهيل الهويات للوج وتوحيد أرقام E.164
+from app.core.security import (  # تجهيل الهويات للوج وتوحيد أرقام E.164
+    hash_sensitive_identifier,
+    normalize_phone_number,
+)
 from app.integrations.whatsapp.base import WhatsAppProvider  # العقد المجرّد الموحّد لمزودي الواتساب
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.integrations.whatsapp.twilio_provider)

@@ -40,24 +40,33 @@ DOCX, JSON, CSV, MD, TXT)، يقطّعه باستخدام `app/rag/chunker.py`،
 ==============================================================================
 """  # وصف معماري وتشغيلي شامل لدور أداة الفهرسة من الطرفية محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import argparse  # بناء واجهة أوامر احترافية (CLI Flags) لتمرير المسار وخيارات إعادة التهيئة والتجربة
 import asyncio  # لتشغيل مهام الإدخال/الإخراج والرفع غير المتزامن لـ Qdrant وترحيل قراءة الملفات لخيط جانبي
 import json  # تحليل ملفات قاعدة المعرفة المنظمة بصيغة JSON
 import time  # قياس الزمن الكلي للفهرسة بالمللي ثانية للتوثيق والمراقبة
-from collections.abc import Sequence  # نوع قياسي مرن لقائمة معاملات سطر الأوامر في main() والاختبارات
+from collections.abc import (
+    Sequence,  # نوع قياسي مرن لقائمة معاملات سطر الأوامر في main() والاختبارات
+)
 from pathlib import Path  # التعامل الآمن مع المسارات عبر Windows وLinux وDocker
 from typing import Any  # نوع مرن لفحص كائنات JSON قبل تحويلها لقطع DocumentChunk
 
 from app.core.config import get_settings  # جلب إعدادات المشروع ومستوى اللوج الرسمي من .env
-from app.core.logging import configure_structured_logging, get_logger  # تهيئة السجلات المنظمة وإنشاء مسجّل الأحداث
+from app.core.logging import (  # تهيئة السجلات المنظمة وإنشاء مسجّل الأحداث
+    configure_structured_logging,
+    get_logger,
+)
 from app.rag.chunker import (  # توحيد منطق التقطيع ومعرفات UUID5 الحتمية مع مسار /api/v1/ingest
     DocumentChunk,  # هيكل القطعة المفهرسة الموحّد
     build_chunks_from_document,  # بناء قطع DocumentChunk من مستند نصي منظم
     parse_uploaded_file_to_chunks,  # استخراج وتقطيع PDF وDOCX وCSV وMD وTXT بأمان
 )  # نهاية استيرادات المقطّع
-from app.rag.embeddings import HybridEmbeddingService  # خدمة توليد المتجهات الكثيفة والمتناثرة (FastEmbed + BM25)
+from app.rag.embeddings import (
+    HybridEmbeddingService,  # خدمة توليد المتجهات الكثيفة والمتناثرة (FastEmbed + BM25)
+)
 from app.rag.qdrant_store import QdrantHybridStore  # مخزن Qdrant الهجين للفهرسة وجلب الإحصائيات
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم السكريبت الحالي (scripts.ingest_nahdi_kb)

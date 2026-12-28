@@ -16,13 +16,21 @@
 ==============================================================================
 """  # وصف شامل للملف في أول سطر علشان بايثون يحفظه رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف علشان يشتغل بسلاسة على بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف علشان يشتغل بسلاسة على بايثون 3.11+
+)
 
 from typing import Any  # نوع مرن لقيم القواميس اللي بنبنيها في رد الـ JSON
 
 import structlog  # نستخدمه هنا لقراءة request_id اللي الـ Middleware حطه في contextvars
-from fastapi import FastAPI, Request, status  # FastAPI وكائن الطلب وأكواد HTTP القياسية (422, 429, 502, 503, 500)
-from fastapi.exceptions import RequestValidationError  # الخطأ اللي FastAPI بترميه لما العميل يبعت JSON ناقص أو نوعه غلط
+from fastapi import (  # FastAPI وكائن الطلب وأكواد HTTP القياسية (422, 429, 502, 503, 500)
+    FastAPI,
+    Request,
+    status,
+)
+from fastapi.exceptions import (
+    RequestValidationError,  # الخطأ اللي FastAPI بترميه لما العميل يبعت JSON ناقص أو نوعه غلط
+)
 from fastapi.responses import JSONResponse  # الكلاس اللي بيرجّع رد HTTP بصيغة JSON للعميل
 
 from app.core.logging import get_logger  # جلب مسجّل السجلات المنظمة من ملف logging.py

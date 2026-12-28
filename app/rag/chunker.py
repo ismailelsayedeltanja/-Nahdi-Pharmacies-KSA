@@ -40,7 +40,9 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import csv  # قراءة ملفات جداول المنتجات والفروع بصيغة CSV بأمان
 import hashlib  # لحساب بصمة SHA-256 لمحتوى كل قطعة وتوليد chunk_id حتمي يمنع التكرار في Qdrant
@@ -51,7 +53,10 @@ import zipfile  # طبقة حماية ثانية لفحص ملفات DOCX ضد �
 from dataclasses import dataclass, field  # تعريف هيكل البيانات الخفيف DocumentChunk
 from pathlib import Path  # استخراج اسم الملف النظيف وامتداده بدون ثغرة Path Traversal
 from typing import Any  # نوع مرن لقاموس البيانات الوصفية metadata
-from uuid import NAMESPACE_URL, uuid5  # توليد UUID قياسي حتمي (RFC 4122) متوافق مع Qdrant ويدعم الـ Upsert بدون تكرار
+from uuid import (  # توليد UUID قياسي حتمي (RFC 4122) متوافق مع Qdrant ويدعم الـ Upsert بدون تكرار
+    NAMESPACE_URL,
+    uuid5,
+)
 
 from pypdf import PdfReader  # قارئ ملفات PDF لاستخراج النصوص العربية والإنجليزية
 from pypdf.errors import PdfReadError  # التقاط أخطاء ملفات PDF التالفة وتحويلها لـ ValueError واضح

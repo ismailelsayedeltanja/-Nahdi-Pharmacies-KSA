@@ -43,7 +43,9 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import hashlib  # لتوليد بصمات SHA-256 آمنة ومتوافقة مع فحوصات SAST (بديل MD5 في وضع الاختبار المغلق)
 import math  # لحساب معيار المتجه (L2 Norm) واللوغاريتم والتحقق من محدودية الأرقام (isfinite)
@@ -51,11 +53,20 @@ import re  # للتعبيرات النمطية المجمّعة مسبقاً ل�
 import threading  # قفل خيوط (Lock) لحماية التحميل الكسول للنماذج عند استدعائها بالتوازي من asyncio.to_thread
 import time  # قياس زمن تحميل نماذج FastEmbed بالمللي ثانية للمراقبة وقت إقلاع السيرفر
 from collections import Counter  # حساب تكرار الكلمات بسرعة داخل البديل الحتمي لـ BM25
-from typing import Any, TypedDict  # TypedDict لتحديد شكل المتجه المتناثر بدقة أمام mypy بدون أخطاء أنواع
+from typing import (  # TypedDict لتحديد شكل المتجه المتناثر بدقة أمام mypy بدون أخطاء أنواع
+    Any,
+    TypedDict,
+)
 
-from app.core.config import get_settings  # جلب أسماء نماذج الـ Embedding والأبعاد ومزود الخدمة وحالة الإنتاج
-from app.core.exceptions import VectorStoreError  # خطأ الدومين الموحّد (كود 503) لعزل أعطال النماذج عن العميل
-from app.core.logging import get_logger  # المسجّل المنظم لتسجيل أحداث التحميل والأعطال بدون طباعة نصوص طبية
+from app.core.config import (
+    get_settings,  # جلب أسماء نماذج الـ Embedding والأبعاد ومزود الخدمة وحالة الإنتاج
+)
+from app.core.exceptions import (
+    VectorStoreError,  # خطأ الدومين الموحّد (كود 503) لعزل أعطال النماذج عن العميل
+)
+from app.core.logging import (
+    get_logger,  # المسجّل المنظم لتسجيل أحداث التحميل والأعطال بدون طباعة نصوص طبية
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.rag.embeddings)
 
@@ -161,7 +172,10 @@ class HybridEmbeddingService:  # الخدمة المركزية لتوليد ال
 
             started_at = time.perf_counter()  # قياس زمن تحميل النماذج لمراقبة وقت إقلاع أول طلب
             try:  # محاولة استيراد وتحميل نموذجي Dense وSparse معاً
-                from fastembed import SparseTextEmbedding, TextEmbedding  # استيراد كسول لتسريع إقلاع FastAPI والاختبارات
+                from fastembed import (  # استيراد كسول لتسريع إقلاع FastAPI والاختبارات
+                    SparseTextEmbedding,
+                    TextEmbedding,
+                )
 
                 logger.info(  # تسجيل بدء التحميل بأسماء النماذج المضبوطة
                     "loading_embedding_models",  # اسم الحدث

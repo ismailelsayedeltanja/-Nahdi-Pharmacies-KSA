@@ -29,18 +29,44 @@
    - `whatsapp.py`: استقبال والتحقق من رسايل Meta Cloud API وTwilio (`/whatsapp/...`).
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
-from collections.abc import Callable  # نوع الدالة الراجعة من مصنع حارس حجم الطلبات (_make_body_size_guard)
-from dataclasses import dataclass  # لتعريف مواصفة ربط كل راوتر (اسمه + الكائن + سقف الحجم المسموح) بشكل نظيف
+from collections.abc import (
+    Callable,  # نوع الدالة الراجعة من مصنع حارس حجم الطلبات (_make_body_size_guard)
+)
+from dataclasses import (
+    dataclass,  # لتعريف مواصفة ربط كل راوتر (اسمه + الكائن + سقف الحجم المسموح) بشكل نظيف
+)
 from typing import Any  # نوع مرن لقاموس توصيفات أخطاء OpenAPI اللي بيطلبه FastAPI
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status  # أدوات بناء الموجهات والحماية والـ Dependencies
-from fastapi.routing import APIRoute  # لفحص المسارات المسجلة فعلياً والتأكد من عدم وجود أي تعارض بينها
-from pydantic import BaseModel, Field  # تعريف نموذج خطأ موحد يظهر باحترافية في توثيق Swagger/OpenAPI
+from fastapi import (  # أدوات بناء الموجهات والحماية والـ Dependencies
+    APIRouter,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
+from fastapi.routing import (
+    APIRoute,  # لفحص المسارات المسجلة فعلياً والتأكد من عدم وجود أي تعارض بينها
+)
+from pydantic import (  # تعريف نموذج خطأ موحد يظهر باحترافية في توثيق Swagger/OpenAPI
+    BaseModel,
+    Field,
+)
 
-from app.api.v1 import chat, health, ingest, memory, whatsapp  # استيراد الـ 5 وحدات الأساسية اللي بتمثل خدمات الإصدار الأول
-from app.core.logging import get_logger  # المسجّل المنظم لتسجيل رفض الطلبات الضخمة أو المشبوهة كأحداث أمنية
+from app.api.v1 import (  # استيراد الـ 5 وحدات الأساسية اللي بتمثل خدمات الإصدار الأول
+    chat,
+    health,
+    ingest,
+    memory,
+    whatsapp,
+)
+from app.core.logging import (
+    get_logger,  # المسجّل المنظم لتسجيل رفض الطلبات الضخمة أو المشبوهة كأحداث أمنية
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.api.v1.router)
 

@@ -33,7 +33,9 @@
 ==============================================================================
 """  # وصف معماري وأمني شامل لدور الملف في المشروع محفوظ رسمياً في __doc__
 
-from __future__ import annotations  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+from __future__ import (
+    annotations,  # تأجيل قراءة أنواع البيانات لآخر الملف لضمان التوافق الكامل مع بايثون 3.11+
+)
 
 import base64  # لترميز ناتج HMAC-SHA1 بصيغة Base64 كما يشترط بروتوكول توقيع Twilio
 import hashlib  # لتوليد بصمات SHA-256 (لـ Meta وتجهيل الهويات) وSHA-1 (لتوقيع Twilio الرسمي)
@@ -41,8 +43,12 @@ import hmac  # لحساب ومقارنة التوقيعات المشفرة بز�
 import re  # للتعبيرات النمطية الصارمة لفحص أرقام الموبايل وصيغة توقيع SHA-256
 from collections.abc import Mapping  # نوع القاموس للقراءة فقط المستخدم في تمرير حقول نموذج Twilio
 
-from app.core.config import get_settings  # قراءة حالة بيئة التشغيل (is_production) لتطبيق سياسة Fail-Closed في الإنتاج
-from app.core.logging import get_logger  # المسجّل المنظم لتسجيل التنبيهات والأخطاء الأمنية بصيغة JSON
+from app.core.config import (
+    get_settings,  # قراءة حالة بيئة التشغيل (is_production) لتطبيق سياسة Fail-Closed في الإنتاج
+)
+from app.core.logging import (
+    get_logger,  # المسجّل المنظم لتسجيل التنبيهات والأخطاء الأمنية بصيغة JSON
+)
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث باسم الملف الحالي (app.core.security)
 
