@@ -58,6 +58,7 @@ coverage.xml
 # --- Runtime State, Local Data, Logs, Backups & Caches ---
 .run_state.json
 logs/
+backups/
 *.log
 *.bak
 *.tmp

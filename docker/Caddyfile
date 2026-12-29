@@ -1,0 +1,43 @@
+# ==============================================================================
+# Nahdi Pharmacy Advanced RAG — Production Reverse Proxy (Caddy)
+# - Dev/Local: DOMAIN=:80 or localhost (automatic local HTTPS)
+# - Production: Set DOMAIN=rag.yourdomain.com in .env for auto Let's Encrypt TLS
+# ==============================================================================
+{
+    admin off
+}
+
+{$CADDY_DOMAIN:localhost} {
+    encode zstd gzip
+
+    # Security headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    # Block public internet access to Prometheus metrics (scrape internally via backend_net)
+    @metrics path /metrics /metrics/*
+    respond @metrics 403
+
+    # Route FastAPI endpoints (/api/*, /docs, /openapi.json) with zero buffering for SSE/NDJSON
+    @api path /api/* /docs /docs/* /redoc /openapi.json
+    handle @api {
+        reverse_proxy api:8000 {
+            flush_interval -1
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    # Route everything else to Streamlit UI (WebSockets supported natively by Caddy)
+    handle {
+        reverse_proxy streamlit:8501 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+}

@@ -199,3 +199,20 @@ class CollectionStatsResponse(BaseModel):  # نموذج الرد الموحّد 
     points_count: int = Field(..., ge=0)  # إجمالي عدد النقاط (الفقرات) المخزنة حالياً في المجموعة
     vectors_count: int = Field(..., ge=0)  # إجمالي عدد المتجهات المفهرسة في المجموعة
     status: str = Field(..., min_length=1, max_length=64)  # حالة المجموعة في Qdrant (مثل green / yellow / not_found)
+class IngestJobAcceptedResponse(BaseModel):
+    """Response returned immediately when an ingestion job is queued to ARQ/Redis."""
+
+    job_id: str = Field(..., min_length=1, max_length=128)
+    status: str = Field(default="queued", min_length=1, max_length=32)
+    filename: str = Field(..., min_length=1, max_length=255)
+    category: str = Field(..., min_length=1, max_length=64)
+    language: str = Field(..., min_length=2, max_length=16)
+
+
+class IngestJobStatusResponse(BaseModel):
+    """Status and optional result payload for an asynchronous ARQ ingestion job."""
+
+    job_id: str = Field(..., min_length=1, max_length=128)
+    status: str = Field(..., min_length=1, max_length=32)
+    result: dict[str, Any] | None = Field(default=None)
+    error: str | None = Field(default=None)
