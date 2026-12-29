@@ -1,5 +1,6 @@
 # ==============================================================================
-# Nahdi Pharmacy Advanced RAG — .gitignore (Production & Local Safety)
+# Nahdi Pharmacy Advanced RAG — .gitignore
+# Shared repository rules only; put personal local notes in .git/info/exclude
 # ==============================================================================
 
 # --- Python Bytecode & Packaging ---
@@ -8,18 +9,18 @@ __pycache__/
 *$py.class
 *.so
 .Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
+/build/
+/develop-eggs/
+/dist/
+/downloads/
+/eggs/
+/.eggs/
+/lib/
+/lib64/
+/parts/
+/sdist/
+/var/
+/wheels/
 *.egg-info/
 .installed.cfg
 *.egg
@@ -39,7 +40,10 @@ env/
 *.key
 *.crt
 *.p12
+*.pfx
+*.jks
 secrets/
+ngrok.yml
 
 # --- Testing, Linting & Coverage ---
 .pytest_cache/
@@ -51,13 +55,21 @@ htmlcov/
 .coverage.*
 coverage.xml
 
-# --- Local Data, Logs, Databases & Caches ---
+# --- Runtime State, Local Data, Logs, Backups & Caches ---
+.run_state.json
 logs/
 *.log
+*.bak
+*.tmp
 *.sqlite
 *.sqlite3
 *.db
+*.dump
+*.sql.gz
+docker-compose.override.yml
 fastembed_cache/
+hf_cache/
+huggingface_cache/
 qdrant_storage/
 postgres_data/
 redis_data/
@@ -70,17 +82,3 @@ redis_data/
 .DS_Store
 Thumbs.db
 Desktop.ini
-
-# --- Local Helper Scripts, Runtime State & Private Notes ---
-.run_state.json
-Link_to_WhatsApp
-Database .pdf
-Run.md
-git_inist
-git_inist.md
-git_inist.txt
-git_inistructions
-git_inistructions.md
-Makefile
-check.ps1
-run_all.ps1
