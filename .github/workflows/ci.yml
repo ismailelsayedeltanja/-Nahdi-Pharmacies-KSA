@@ -1,0 +1,72 @@
+name: CI - Quality, Security & Infra Gate
+
+on:
+  push:
+    branches: [main, nahdi_phar, develop]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-tests:
+    name: Lint, Typecheck & Unit Tests (Python 3.11)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv & dependencies
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install project requirements
+        run: uv pip install --system -r requirements.txt
+
+      - name: Prepare test .env from .env.example
+        run: cp .env.example .env
+
+      - name: Ruff lint (Python 3.11 + SAST)
+        run: ruff check app tests scripts streamlit_app
+
+      - name: Mypy static type check
+        run: mypy app scripts
+
+      - name: Alembic single-head check
+        run: |
+          HEADS=$(alembic heads | grep -c "(head)" || true)
+          test "$HEADS" -le 1
+
+      - name: Pytest unit tests
+        run: pytest -q --tb=short -W error::SyntaxWarning
+
+  docker-and-infra:
+    name: Docker Compose, Caddy & Monitoring Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare .env from .env.example
+        run: cp .env.example .env
+
+      - name: Validate docker-compose.yml (prod, dev, monitoring)
+        run: |
+          docker compose config --quiet
+          docker compose --profile dev config --quiet
+          docker compose --profile monitoring config --quiet
+
+      - name: Verify required infra & monitoring files
+        run: |
+          test -f docker/Dockerfile.api
+          test -f docker/Dockerfile.streamlit
+          test -f docker/Caddyfile
+          test -f .dockerignore
+          test -f monitoring/prometheus/prometheus.yml
+          test -f monitoring/prometheus/alert_rules.yml
+          test -f monitoring/alertmanager/alertmanager.yml
