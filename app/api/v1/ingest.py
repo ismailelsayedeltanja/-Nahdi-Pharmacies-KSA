@@ -94,11 +94,14 @@ from app.rag.chunker import (  # استخراج النصوص وتقطيعها إ
     build_chunks_from_document,
     parse_uploaded_file_to_chunks,
 )
-from app.schemas.ingest import (  # نماذج Pydantic للطلبات والردود
+from app.schemas.ingest import (
     CollectionStatsResponse,
+    IngestJobAcceptedResponse,
+    IngestJobStatusResponse,  # نماذج Pydantic للطلبات والردود
     IngestResponse,
     IngestTextRequest,
 )
+from app.workers.arq_worker import enqueue_ingest_file_job, get_ingest_job_status
 
 logger = get_logger(__name__)  # إنشاء مسجّل أحداث منظم باسم الملف الحالي (app.api.v1.ingest)
 
@@ -559,3 +562,67 @@ async def reset_qdrant_collection(  # مسح وإعادة إنشاء المجم�
     await container.qdrant_store.ensure_collection_exists()  # إعادة إنشائها فارغة بنفس إعدادات Dense + BM25
     logger.info("qdrant_collection_reset_completed", collection_name=collection_name)  # تأكيد اكتمال إعادة التهيئة في اللوج
     return CollectionResetResponse(status="recreated", collection_name=collection_name)  # إرجاع التأكيد الموثق
+_JOB_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{6,128}$")
+
+
+@router.post(
+    "/file/async",
+    response_model=IngestJobAcceptedResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Queue a heavy document for background ingestion via ARQ/Redis",
+    dependencies=[Depends(_verify_ingestion_access)],
+)
+async def ingest_uploaded_file_async(
+    file: Annotated[UploadFile, File(...)],
+    category: Annotated[str, Form(min_length=1, max_length=64)] = "general",
+    language: Annotated[str, Form(min_length=2, max_length=16)] = "ar",
+) -> IngestJobAcceptedResponse:
+    """Validate an uploaded document and offload parsing + indexing to the ARQ worker."""
+    clean_category, clean_language = _validate_ingest_labels(category, language)
+    safe_filename, raw_bytes = await _validate_and_read_file(file)
+    try:
+        job_id = await enqueue_ingest_file_job(
+            filename=safe_filename,
+            raw_bytes=raw_bytes,
+            category=clean_category,
+            language=clean_language,
+        )
+    except Exception as exc:
+        logger.error("arq_enqueue_failed", filename=safe_filename, error=str(exc))
+        raise NahdiRAGError(
+            "Background ingestion queue is temporarily unavailable.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        ) from exc
+
+    logger.info("ingest_job_queued", job_id=job_id, filename=safe_filename)
+    return IngestJobAcceptedResponse(
+        job_id=job_id,
+        status="queued",
+        filename=safe_filename,
+        category=clean_category,
+        language=clean_language,
+    )
+
+
+@router.get(
+    "/jobs/{job_id}",
+    response_model=IngestJobStatusResponse,
+    summary="Check status of an async ARQ ingestion job",
+    dependencies=[Depends(_verify_ingestion_access)],
+)
+async def check_ingest_job_status(job_id: str) -> IngestJobStatusResponse:
+    """Return queued/in_progress/complete/failed status for a background ingestion job."""
+    if not _JOB_ID_PATTERN.match(job_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid job_id format.",
+        )
+    try:
+        payload = await get_ingest_job_status(job_id)
+    except Exception as exc:
+        logger.error("arq_status_check_failed", job_id=job_id, error=str(exc))
+        raise NahdiRAGError(
+            "Unable to query background job queue.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        ) from exc
+    return IngestJobStatusResponse(**payload)

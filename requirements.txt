@@ -38,3 +38,6 @@ pytest>=8.3.4,<10.0.0  # إطار تشغيل اختبارات الوحدة وا�
 pytest-asyncio>=0.25.0,<2.0.0  # إضافة لتمكين pytest من اختبار دوال FastAPI وRAG غير المتزامنة (async def)
 ruff>=0.8.4,<1.0.0  # فاحص أخطاء وثغرات SAST بلغة Rust مستخدم في بوابة check.ps1 قبل بناء Docker
 mypy>=1.14.0,<2.0.0  # الفاحص الساكن لأنواع البيانات (Static Type Checker) لكشف تعارضات الكود مبكراً
+
+# --- Async Background Job Queue (Redis-backed) ---
+arq>=0.26.1,<1.0.0

@@ -39,6 +39,7 @@ Pydantic v2، ويجمّدها (`frozen=True`) علشان مفيش أي كود �
 
 from __future__ import annotations  # تأجيل قراءة أنواع البيانات (Type Hints) لحد ما الملف كله يتحمّل
 
+import os
 import re  # للتحقق الصارم من صيغة اسم مجموعة Qdrant وإصدار Meta Graph API وقت الإقلاع
 from functools import (
     lru_cache,  # ذاكرة تخزين مؤقت في الرام لضمان قراءة .env مرة واحدة فقط (Singleton)
@@ -64,11 +65,19 @@ _META_API_VERSION_PATTERN = re.compile(r"^v\d{1,2}\.\d{1,2}$")  # الصيغة �
 _MIN_PROD_SECRET_LENGTH = 16  # الحد الأدنى لطول مفاتيح الأمان والإدارة في بيئة الإنتاج لمنع المفاتيح الضعيفة
 
 
+
+def _resolve_secrets_dir() -> str | None:
+    """Read secrets from Docker/Kubernetes mounted secrets dir when present."""
+    candidate = os.getenv("SECRETS_DIR", "/run/secrets").strip()
+    return candidate if candidate and os.path.isdir(candidate) else None
+
+
 class Settings(BaseSettings):  # كلاس الإعدادات الرئيسي يقرأ المتغيرات ويحقق صحتها عند الإقلاع
     """Validated, immutable runtime configuration for the Nahdi Advanced RAG platform."""  # وصف الكلاس
 
     model_config = SettingsConfigDict(  # ضبط سلوك قراءة ملف البيئة وحماية الكائن
-        env_file=".env",  # قراءة القيم من ملف .env المحلي تلقائياً إن وُجد
+        env_file=".env",
+        secrets_dir=_resolve_secrets_dir(),  # قراءة القيم من ملف .env المحلي تلقائياً إن وُجد
         env_file_encoding="utf-8",  # ضمان قراءة صحيحة لأي نص عربي أو رموز داخل .env
         case_sensitive=False,  # قبول GROQ_API_KEY أو groq_api_key بدون حساسية لحالة الأحرف
         str_strip_whitespace=True,  # حذف المسافات الزائدة تلقائياً حول أي قيمة منسوخة في .env
