@@ -538,7 +538,9 @@ async def ingest_uploaded_file_stream(  # فحص الملف مبكراً ثم ب
     )  # نهاية المسار
 
 
-@router.get("/stats", response_model=CollectionStatsResponse, summary="Inspect Qdrant collection stats")  # عرض إحصائيات مجموعة Qdrant
+@router.get(
+    "/stats",
+    dependencies=[Depends(_verify_ingestion_access)], response_model=CollectionStatsResponse, summary="Inspect Qdrant collection stats")  # عرض إحصائيات مجموعة Qdrant
 async def get_qdrant_stats(  # قراءة عدد المتجهات وحالة المجموعة (متاح لواجهة Streamlit والمراقبة)
     container: Annotated[ServiceContainer, Depends(get_container)],  # حقن صندوق الخدمات بالصيغة الحديثة
 ) -> CollectionStatsResponse:  # نوع الرد الموثق
