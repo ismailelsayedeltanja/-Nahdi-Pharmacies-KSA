@@ -102,3 +102,4 @@ Makefile
 .DS_Store
 Thumbs.db
 Desktop.ini
+backups/

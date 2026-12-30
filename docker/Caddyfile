@@ -21,7 +21,9 @@
 
     # Block public internet access to Prometheus metrics (scrape internally via backend_net)
     @metrics path /metrics /metrics/*
-    respond @metrics 403
+    handle @metrics {
+        respond "Forbidden" 403
+    }
 
     # Route FastAPI endpoints (/api/*, /docs, /openapi.json) with zero buffering for SSE/NDJSON
     @api path /api/* /docs /docs/* /redoc /openapi.json
