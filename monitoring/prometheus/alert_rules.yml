@@ -1,0 +1,79 @@
+
+groups:
+  - name: nahdi_rag_availability_and_errors
+    rules:
+      - alert: NahdiAPIDown
+        expr: up{job="nahdi-rag-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nahdi RAG API is DOWN"
+          description: "Prometheus cannot scrape api:8000/metrics for more than 1 minute."
+
+      - alert: NahdiHighErrorRate
+        expr: |
+          (
+            sum(rate(nahdi_rag_requests_total{status=~".*error.*|.*fail.*"}[5m]))
+            /
+            clamp_min(sum(rate(nahdi_rag_requests_total[5m])), 1e-9)
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High RAG error rate (> 5%)"
+          description: "More than 5% of RAG requests failed over the last 5 minutes (check Groq API / DBs)."
+
+      - alert: NahdiHighPipelineLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(nahdi_rag_pipeline_latency_seconds_bucket{stage="total"}[5m]))
+          ) > 8
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High RAG end-to-end P95 latency (> 8s)"
+          description: "95th percentile total pipeline latency exceeded 8 seconds for 3 minutes."
+
+      - alert: NahdiGroqGenerationSlow
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(nahdi_rag_pipeline_latency_seconds_bucket{stage="generation"}[5m]))
+          ) > 6
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Groq LLM generation P95 latency > 6s"
+          description: "LLM generation stage is degraded or hitting Groq rate limits."
+
+      - alert: NahdiHighInFlightRequests
+        expr: sum(nahdi_rag_active_requests) > 25
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High concurrent in-flight RAG requests (> 25)"
+          description: "API saturation risk. Consider scaling workers or checking upstream latency."
+
+      - alert: NahdiPromptInjectionSpike
+        expr: increase(nahdi_rag_guardrail_triggers_total{trigger_type="prompt_injection_detected"}[10m]) > 5
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prompt injection spike detected"
+          description: "More than 5 prompt injection attempts blocked in the last 10 minutes."
+
+      - alert: NahdiWhatsAppDeliveryFailures
+        expr: increase(nahdi_whatsapp_messages_total{direction="outbound", status=~".*error.*|.*fail.*"}[10m]) > 3
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbound WhatsApp delivery failures"
+          description: "More than 3 outbound WhatsApp messages failed in the last 10 minutes."
